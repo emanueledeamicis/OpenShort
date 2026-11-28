@@ -243,6 +243,72 @@ public class LinksControllerTests
         stored.Title.Should().Be("Renamed");
     }
 
+    // What the dashboard does when a link is edited: the stored destination comes back encoded
+    [Test]
+    public async Task UpdateLink_ShouldStoreTheDestinationEncoded_WhenItWasStoredDecodedAndIsSentEncoded()
+    {
+        var link = await AddLinkAsync("https://example.com/caffè");
+
+        var result = await _controller.UpdateLink(link.Id, new UpdateLinkDto { DestinationUrl = "https://example.com/caff%C3%A8", Title = "Renamed" });
+
+        result.Should().BeOfType<NoContentResult>();
+        _context.ChangeTracker.Clear();
+        (await _context.Links.FindAsync(link.Id))!.DestinationUrl.Should().Be("https://example.com/caff%C3%A8");
+    }
+
+    // A destination stored decoded by a version before 0.4.1, within the limit as it is stored and
+    // over it once encoded: sent encoded by the dashboard, it is the same destination and is kept
+    [Test]
+    public async Task UpdateLink_ShouldKeepTheStoredDestination_WhenItIsSentEncodedAndIsTooLongOnceEncoded()
+    {
+        var storedUrl = "https://example.com/" + new string('è', 400);
+        var link = await AddLinkAsync(storedUrl);
+
+        var result = await _controller.UpdateLink(link.Id, new UpdateLinkDto { DestinationUrl = new Uri(storedUrl).AbsoluteUri, Title = "Renamed" });
+
+        result.Should().BeOfType<NoContentResult>();
+        _context.ChangeTracker.Clear();
+        var stored = await _context.Links.FindAsync(link.Id);
+        stored!.DestinationUrl.Should().Be(storedUrl);
+        stored.Title.Should().Be("Renamed");
+    }
+
+    [Test]
+    public async Task UpdateLink_ShouldReturnBadRequest_WhenAnotherDestinationIsTooLongOnceEncoded()
+    {
+        var storedUrl = "https://example.com/" + new string('è', 400);
+        var link = await AddLinkAsync(storedUrl);
+
+        var result = await _controller.UpdateLink(link.Id, new UpdateLinkDto { DestinationUrl = "https://example.com/" + new string('é', 400) });
+
+        result.Should().BeOfType<ObjectResult>()
+            .Which.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+        _context.ChangeTracker.Clear();
+        (await _context.Links.FindAsync(link.Id))!.DestinationUrl.Should().Be(storedUrl);
+    }
+
+    // Whatever the system makes of such a host, a destination outside ASCII is never stored
+    [TestCase("https://-münchen.example/")]
+    [TestCase("https://mün\u200Cchen.example/")]
+    public async Task CreateLink_ShouldRefuseTheDestinationOrStoreItWithAsciiCharactersOnly_WhenTheHostIsUnusual(string destinationUrl)
+    {
+        var dto = new CreateLinkDto { DestinationUrl = destinationUrl, Slug = "host", Domain = "localhost" };
+
+        var result = await _controller.CreateLink(dto);
+
+        _context.ChangeTracker.Clear();
+        if (result.Result is CreatedAtActionResult)
+        {
+            _context.Links.Single().DestinationUrl.Should().MatchRegex("^[\\x20-\\x7E]+$");
+        }
+        else
+        {
+            result.Result.Should().BeOfType<ObjectResult>()
+                .Which.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+            _context.Links.Should().BeEmpty();
+        }
+    }
+
     [Test]
     public async Task UpdateLink_ShouldReturnBadRequest_WhenTheNewUrlIsNotAnHttpOrHttpsUrl()
     {

@@ -15,6 +15,8 @@ public class DomainsController : ControllerBase
     private const string DomainNotFoundMessage = "Domain not found.";
     private const string DomainAlreadyExistsMessage = "Domain already exists.";
     private const string InvalidCustomUrlMessage = "An absolute http or https custom 404 URL is required when redirect mode is enabled.";
+    private const string CustomUrlTooLongMessage = "The custom 404 URL must be at most 2048 characters.";
+    public const int NotFoundRedirectUrlMaxLength = 2048;
 
     private readonly IDomainService _domainService;
     private readonly ILogger<DomainsController> _logger;
@@ -86,6 +88,12 @@ public class DomainsController : ControllerBase
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: InvalidCustomUrlMessage);
         }
 
+        // The stored form can be longer than the one that was sent
+        if (notFoundRedirectUrl?.Length > NotFoundRedirectUrlMaxLength)
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: CustomUrlTooLongMessage);
+        }
+
         domain.IsActive = dto.IsActive;
         domain.NotFoundBehavior = dto.NotFoundBehavior;
         domain.NotFoundRedirectUrl = notFoundRedirectUrl;
@@ -137,6 +145,6 @@ public class UpdateDomainDto
 
     public DomainNotFoundBehavior NotFoundBehavior { get; set; }
 
-    [MaxLength(2048)]
+    [MaxLength(DomainsController.NotFoundRedirectUrlMaxLength)]
     public string? NotFoundRedirectUrl { get; set; }
 }

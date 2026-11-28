@@ -39,7 +39,8 @@ public static class WebUrl
 
     // The value of the Location header for a stored URL. A value that can be written as it is stays
     // untouched, whatever its scheme: the links that work keep answering the same way. The others
-    // were stored decoded by a version before 0.4.1, and are encoded here
+    // were stored decoded by a version before 0.4.1, and are encoded here: only http and https
+    // URLs, the others did not work and are not made to
     public static bool TryGetLocation(string? storedUrl, out string location)
     {
         location = storedUrl ?? string.Empty;
@@ -48,7 +49,7 @@ public static class WebUrl
             return true;
         }
 
-        return Uri.TryCreate(storedUrl, UriKind.Absolute, out var url) && TryEncode(url, out location);
+        return TryParse(storedUrl, out var url) && TryEncode(url, out location);
     }
 
     private static bool CanBeWrittenInAHeader(string value)

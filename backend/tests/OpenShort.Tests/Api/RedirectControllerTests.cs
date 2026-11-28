@@ -76,7 +76,6 @@ public class RedirectControllerTests
     [TestCase("https://example.com/caffè", "https://example.com/caff%C3%A8")]
     [TestCase("https://example.com/?q=caffè&r=a b", "https://example.com/?q=caff%C3%A8&r=a%20b")]
     [TestCase("https://münchen.example/x", "https://xn--mnchen-3ya.example/x")]
-    [TestCase("ftp://example.com/è", "ftp://example.com/%C3%A8")]
     public async Task RedirectToUrl_ShouldEncodeTheDestination_WhenItWasStoredDecoded(string storedUrl, string expected)
     {
         // Arrange
@@ -110,10 +109,29 @@ public class RedirectControllerTests
     }
 
     [Test]
-    public async Task RedirectToUrl_ShouldReturnNotFoundPage_WhenTheDestinationCannotBeWrittenInAHeader()
+    public async Task RedirectToUrl_ShouldRedirectPermanently_WhenAPermanentLinkWasStoredDecoded()
     {
         // Arrange
-        var link = new Link { Slug = "go", DestinationUrl = "caffè", Domain = "localhost", IsActive = true };
+        var link = new Link { Slug = "go", DestinationUrl = "https://example.com/caffè", Domain = "localhost", IsActive = true, RedirectType = RedirectType.Permanent };
+        _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "go")).ReturnsAsync(link);
+
+        // Act
+        var result = await _controller.RedirectToUrl("go");
+
+        // Assert
+        var redirect = result.Should().BeOfType<RedirectResult>().Subject;
+        redirect.Url.Should().Be("https://example.com/caff%C3%A8");
+        redirect.Permanent.Should().BeTrue();
+    }
+
+    // Only an http or https destination is encoded: the others answered 500 and are not made to work
+    [TestCase("caffè")]
+    [TestCase("ftp://example.com/è")]
+    [TestCase("javascript:alert('è')")]
+    public async Task RedirectToUrl_ShouldReturnNotFoundPage_WhenTheDestinationCannotBeWrittenInAHeader(string storedUrl)
+    {
+        // Arrange
+        var link = new Link { Slug = "go", DestinationUrl = storedUrl, Domain = "localhost", IsActive = true };
         _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "go")).ReturnsAsync(link);
 
         // Act
@@ -122,6 +140,52 @@ public class RedirectControllerTests
         // Assert
         result.Should().BeOfType<ContentResult>()
             .Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
+    }
+
+    [Test]
+    public async Task RedirectToUrl_ShouldFollowTheCustomNotFoundUrl_WhenTheDestinationCannotBeWrittenInAHeader()
+    {
+        // Arrange
+        var link = new Link { Slug = "go", DestinationUrl = "caffè", Domain = "localhost", IsActive = true };
+        var domain = new Domain
+        {
+            Host = "localhost",
+            NotFoundBehavior = DomainNotFoundBehavior.RedirectToCustomUrl,
+            NotFoundRedirectUrl = "https://example.com/not-found"
+        };
+        _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "go")).ReturnsAsync(link);
+        _mockDomainService.Setup(s => s.GetByHostAsync("localhost")).ReturnsAsync(domain);
+
+        // Act
+        var result = await _controller.RedirectToUrl("go");
+
+        // Assert
+        result.Should().BeOfType<RedirectResult>()
+            .Which.Url.Should().Be("https://example.com/not-found");
+    }
+
+    // A custom 404 URL that a header can carry is sent as it was before 0.4.1
+    [TestCase("https://example.com/not found?m=\"x\"", "https://example.com/not found?m=\"x\"")]
+    [TestCase("https://example.com/not%20found", "https://example.com/not found")]
+    [TestCase("HTTPS://Example.com", "https://example.com/")]
+    public async Task RedirectToUrl_ShouldSendTheCustomNotFoundUrlAsBefore_WhenAHeaderCanCarryIt(string storedUrl, string expected)
+    {
+        // Arrange
+        var domain = new Domain
+        {
+            Host = "localhost",
+            NotFoundBehavior = DomainNotFoundBehavior.RedirectToCustomUrl,
+            NotFoundRedirectUrl = storedUrl
+        };
+        _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "unknown")).ReturnsAsync((Link?)null);
+        _mockDomainService.Setup(s => s.GetByHostAsync("localhost")).ReturnsAsync(domain);
+
+        // Act
+        var result = await _controller.RedirectToUrl("unknown");
+
+        // Assert
+        result.Should().BeOfType<RedirectResult>()
+            .Which.Url.Should().Be(expected);
     }
 
     [TestCase("https://example.com/non-trovato/caffè", "https://example.com/non-trovato/caff%C3%A8")]

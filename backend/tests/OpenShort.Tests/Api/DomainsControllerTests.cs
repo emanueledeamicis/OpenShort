@@ -192,6 +192,33 @@ public class DomainsControllerTests
         (await _context.Domains.FindAsync(domain.Id))!.NotFoundRedirectUrl.Should().Be(expected);
     }
 
+    // Each letter with an accent takes six characters once it is encoded
+    [Test]
+    public async Task UpdateDomain_ShouldReturnBadRequest_WhenTheEncodedCustomNotFoundUrlIsLongerThanTheColumn()
+    {
+        // Arrange
+        var domain = new Domain { Host = "example.com", IsActive = true };
+        _context.Domains.Add(domain);
+        await _context.SaveChangesAsync();
+
+        var dto = new UpdateDomainDto
+        {
+            IsActive = true,
+            NotFoundBehavior = DomainNotFoundBehavior.RedirectToCustomUrl,
+            NotFoundRedirectUrl = "https://example.com/" + new string('è', 400)
+        };
+
+        // Act
+        var result = await _controller.UpdateDomain(domain.Id, dto);
+
+        // Assert
+        var problem = result.Should().BeOfType<ObjectResult>().Subject;
+        problem.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+        (problem.Value as ProblemDetails)!.Detail.Should().Be("The custom 404 URL must be at most 2048 characters.");
+        _context.ChangeTracker.Clear();
+        (await _context.Domains.FindAsync(domain.Id))!.NotFoundRedirectUrl.Should().BeNull();
+    }
+
     [TestCase(null)]
     [TestCase("")]
     [TestCase("not-a-url")]

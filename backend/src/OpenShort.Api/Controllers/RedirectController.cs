@@ -83,7 +83,7 @@ public class RedirectController : ControllerBase
 
         if (domain?.NotFoundBehavior == DomainNotFoundBehavior.RedirectToCustomUrl &&
             WebUrl.TryParse(domain.NotFoundRedirectUrl, out var customUrl) &&
-            WebUrl.TryEncode(customUrl, out var location))
+            WebUrl.TryGetLocation(customUrl.ToString(), out var location))
         {
             _logger.LogInformation("Missing link on host {Host} redirected to custom 404 URL {Url}", host, location);
             return Redirect(location);

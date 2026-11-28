@@ -125,7 +125,14 @@ public class LinksController : ControllerBase
         if (dto.DestinationUrl != existingLink.DestinationUrl &&
             !TryFormatDestinationUrl(dto.DestinationUrl, out formattedDestinationUrl))
         {
-            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: InvalidDestinationUrlMessage);
+            // The dashboard sends the stored destination encoded: a destination stored decoded by a
+            // version before 0.4.1, too long once it is encoded, is still the same one and is kept
+            if (!IsTheStoredDestinationEncoded(dto.DestinationUrl, existingLink.DestinationUrl))
+            {
+                return Problem(statusCode: StatusCodes.Status400BadRequest, detail: InvalidDestinationUrlMessage);
+            }
+
+            formattedDestinationUrl = existingLink.DestinationUrl;
         }
 
         if (dto.Title != existingLink.Title && dto.Title?.Length > LinkLimits.TitleMaxLength)
@@ -178,6 +185,13 @@ public class LinksController : ControllerBase
         }
 
         return NoContent();
+    }
+
+    private static bool IsTheStoredDestinationEncoded(string destinationUrl, string storedDestinationUrl)
+    {
+        return WebUrl.TryParse(destinationUrl, out var url) && WebUrl.TryEncode(url, out var encoded) &&
+            WebUrl.TryParse(storedDestinationUrl, out var storedUrl) && WebUrl.TryEncode(storedUrl, out var storedEncoded) &&
+            encoded == storedEncoded;
     }
 
     // The destination as it is stored: scheme and host in lower case, ASCII characters only

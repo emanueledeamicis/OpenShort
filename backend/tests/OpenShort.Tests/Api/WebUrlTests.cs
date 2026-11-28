@@ -79,6 +79,21 @@ public class WebUrlTests
         twice.Should().Be(once);
     }
 
+    // The conversion of an international host is done by the system, and differs between Windows and
+    // Linux on the hosts that are not valid: whatever the answer, nothing outside ASCII comes out
+    [TestCase("https://-münchen.example/")]
+    [TestCase("https://mün\u200Cchen.example/")]
+    [TestCase("https://\u0301münchen.example/")]
+    [TestCase("https://faß.example/")]
+    [TestCase("https://ｅｘａｍｐｌｅ.com/")]
+    public void TryEncode_ShouldRefuseTheUrlOrWriteItWithAsciiCharactersOnly_WhenTheHostIsUnusual(string value)
+    {
+        if (WebUrl.TryParse(value, out var url) && WebUrl.TryEncode(url, out var encoded))
+        {
+            encoded.Should().MatchRegex("^[\\x20-\\x7E]+$");
+        }
+    }
+
     // A value that the header accepts is not rewritten, a space included: it worked before
     [TestCase("https://example.com/path?x=1#top")]
     [TestCase("https://example.com/a b")]
@@ -98,7 +113,6 @@ public class WebUrlTests
     [TestCase("https://example.com/?q=caffè&r=a b", "https://example.com/?q=caff%C3%A8&r=a%20b")]
     [TestCase("https://münchen.example/x", "https://xn--mnchen-3ya.example/x")]
     [TestCase("https://example.com/a\nb", "https://example.com/a%0Ab")]
-    [TestCase("ftp://münchen.example/è", "ftp://xn--mnchen-3ya.example/%C3%A8")]
     public void TryGetLocation_ShouldEncodeTheStoredUrl_WhenAHeaderCannotCarryIt(string storedUrl, string expected)
     {
         WebUrl.TryGetLocation(storedUrl, out var location).Should().BeTrue();
@@ -106,10 +120,14 @@ public class WebUrlTests
         location.Should().Be(expected);
     }
 
+    // Only http and https URLs are encoded: with another scheme the link did not work before either
     [TestCase(null)]
     [TestCase("")]
     [TestCase("caffè")]
-    public void TryGetLocation_ShouldRefuse_AValueThatIsNotAUrlAndCannotBeWritten(string? storedUrl)
+    [TestCase("ftp://münchen.example/è")]
+    [TestCase("javascript:alert('è')")]
+    [TestCase("data:text/html,<p>è</p>")]
+    public void TryGetLocation_ShouldRefuse_AValueThatIsNotAWebUrlAndCannotBeWritten(string? storedUrl)
     {
         WebUrl.TryGetLocation(storedUrl, out _).Should().BeFalse();
     }

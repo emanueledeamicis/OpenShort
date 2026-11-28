@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -63,7 +63,7 @@ export class DomainsListComponent implements OnInit, OnDestroy {
         private cdr: ChangeDetectorRef
     ) {
         this.domainForm = this.fb.group({
-            host: ['', [Validators.required, Validators.pattern(/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/)]]
+            host: ['', [Validators.required, DomainsListComponent.hostValidator]]
         });
 
         this.settingsForm = this.fb.group({
@@ -241,6 +241,57 @@ export class DomainsListComponent implements OnInit, OnDestroy {
         this.subscription.add(sub);
     }
 
+    // Same rule as the API: labels of letters, digits and hyphens, separated by dots
+    private static readonly hostPattern = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+    private static readonly hostMaxLength = 253;
+
+    // The host as it is stored, from what was typed or pasted: an address is reduced to its host,
+    // in lower case, and a name with letters outside ASCII to its "xn--" form. Null when no host
+    // can be read from it
+    private static readHost(value: string): { host: string; port: string } | null {
+        const text = value.trim();
+        if (!text || /\s/.test(text)) {
+            return null;
+        }
+
+        try {
+            const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `http://${text}`);
+            return { host: url.hostname, port: url.port };
+        } catch {
+            return null;
+        }
+    }
+
+    private static hostValidator(control: AbstractControl): ValidationErrors | null {
+        const value: string = control.value || '';
+        if (!value.trim()) {
+            return null;
+        }
+
+        const parsed = DomainsListComponent.readHost(value);
+        if (parsed?.port) {
+            return { port: true };
+        }
+
+        if (!parsed || parsed.host.length > DomainsListComponent.hostMaxLength || !DomainsListComponent.hostPattern.test(parsed.host)) {
+            return { host: true };
+        }
+
+        return null;
+    }
+
+    // Shown under the field when the host that will be stored is not what was typed
+    get hostToStore(): string | null {
+        const control = this.domainForm.get('host');
+        const value: string = control?.value || '';
+        if (!control?.valid) {
+            return null;
+        }
+
+        const host = DomainsListComponent.readHost(value)?.host ?? null;
+        return host && host !== value ? host : null;
+    }
+
     saveDomain() {
         if (this.domainForm.invalid) {
             this.domainForm.markAllAsTouched();
@@ -251,10 +302,7 @@ export class DomainsListComponent implements OnInit, OnDestroy {
         this.errorMessage = '';
         this.cdr.detectChanges();
 
-        const dto = this.domainForm.value;
-        if (dto.host) {
-            dto.host = dto.host.toLowerCase();
-        }
+        const dto = { host: DomainsListComponent.readHost(this.domainForm.value.host)?.host ?? '' };
 
         const sub = this.domainService.create(dto).subscribe({
             next: () => {

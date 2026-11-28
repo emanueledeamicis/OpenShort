@@ -82,8 +82,65 @@ public class RequestValidationTests
     [Test]
     public void CreateDomainDto_ShouldRefuseAHost_OverItsMaximumLength()
     {
-        Validate(new CreateDomainDto { Host = new string('a', 255) }).Should().BeEmpty();
-        Validate(new CreateDomainDto { Host = new string('a', 256) }).Should().BeEquivalentTo("Host");
+        // Labels of 63 characters, the longest allowed
+        var label = new string('a', 63);
+        var longest = $"{label}.{label}.{label}.{new string('a', 61)}";
+        longest.Length.Should().Be(253);
+
+        Validate(new CreateDomainDto { Host = longest }).Should().BeEmpty();
+        Validate(new CreateDomainDto { Host = longest + "a" }).Should().BeEquivalentTo("Host");
+    }
+
+    [TestCase("example.com")]
+    [TestCase("short.example.com")]
+    [TestCase("Short.Example.COM")]
+    [TestCase("localhost")]
+    [TestCase("my-server")]
+    [TestCase("127.0.0.1")]
+    [TestCase("192.168.1.10")]
+    [TestCase("xn--mnchen-3ya.example")]
+    [TestCase("a.b")]
+    [TestCase("a")]
+    [TestCase("3com.example")]
+    public void CreateDomainDto_ShouldAcceptAHost_MadeOfLabelsOfLettersDigitsAndHyphens(string host)
+    {
+        Validate(new CreateDomainDto { Host = host }).Should().BeEmpty();
+    }
+
+    [TestCase("")]
+    [TestCase(" ")]
+    [TestCase("example.com:8080")]
+    [TestCase("127.0.0.1:18280")]
+    [TestCase("https://example.com")]
+    [TestCase("example.com/")]
+    [TestCase("example.com/path")]
+    [TestCase("example.com?x=1")]
+    [TestCase("user@example.com")]
+    [TestCase(" example.com")]
+    [TestCase("example.com ")]
+    [TestCase("example.com\n")]
+    [TestCase("exa mple.com")]
+    [TestCase("example.com.")]
+    [TestCase(".example.com")]
+    [TestCase("example..com")]
+    [TestCase("-example.com")]
+    [TestCase("example-.com")]
+    [TestCase("my_host.example.com")]
+    [TestCase("münchen.example")]
+    [TestCase("ｅｘａｍｐｌｅ.com")]
+    [TestCase("[::1]")]
+    [TestCase("::1")]
+    [TestCase("*.example.com")]
+    public void CreateDomainDto_ShouldRefuseAHost_ThatNoRequestCanMatch(string host)
+    {
+        Validate(new CreateDomainDto { Host = host }).Should().BeEquivalentTo("Host");
+    }
+
+    [Test]
+    public void CreateDomainDto_ShouldRefuseAHost_WithALabelOverSixtyThreeCharacters()
+    {
+        Validate(new CreateDomainDto { Host = new string('a', 63) + ".example.com" }).Should().BeEmpty();
+        Validate(new CreateDomainDto { Host = new string('a', 64) + ".example.com" }).Should().BeEquivalentTo("Host");
     }
 
     [Test]

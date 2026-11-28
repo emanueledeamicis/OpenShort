@@ -73,11 +73,30 @@
             <div class="flex flex-col gap-2">
                 <label for="host" class="font-medium">Domain Host *</label>
                 <input pInputText id="host" formControlName="host" placeholder="example.com" class="w-full"
+                    autocapitalize="none" autocomplete="off" spellcheck="false"
+                    aria-describedby="hostError hostToStore hostHelp"
+                    [attr.aria-invalid]="domainForm.get('host')?.invalid && (domainForm.get('host')?.dirty || domainForm.get('host')?.touched) ? 'true' : null"
                     [disabled]="saving" />
-                <small class="text-red-500" *ngIf="domainForm.get('host')?.invalid && domainForm.get('host')?.touched">
-                    Valid domain required (e.g., example.com)
+                <small id="hostError" class="text-red-500" role="alert"
+                    *ngIf="domainForm.get('host')?.hasError('required') && domainForm.get('host')?.touched">
+                    The host is required
                 </small>
-                <small class="text-surface-500">Enter domain without protocol (http://)</small>
+                <small id="hostError" class="text-red-500" role="alert" *ngIf="domainForm.get('host')?.hasError('port')">
+                    Remove the port: a short link is found by its host only (example.com, not example.com:8080)
+                </small>
+                <small id="hostError" class="text-red-500 break-words" role="alert"
+                    *ngIf="domainForm.get('host')?.hasError('host')">
+                    Enter a domain name, localhost or an IPv4 address: unaccented letters (a-z), digits, - and
+                    dots only
+                </small>
+                <small id="hostToStore" class="text-surface-600 dark:text-surface-300 break-all" aria-live="polite"
+                    *ngIf="hostToStore">
+                    It will be added as <strong>{{ hostToStore }}</strong>
+                </small>
+                <small id="hostHelp" class="text-surface-500">
+                    A domain name (example.com), localhost or an IPv4 address, without port. From a pasted
+                    address (https://example.com/page) only the host is kept.
+                </small>
             </div>
         </div>
 

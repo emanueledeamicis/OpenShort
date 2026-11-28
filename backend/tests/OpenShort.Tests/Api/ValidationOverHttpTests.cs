@@ -124,6 +124,37 @@ public class ValidationOverHttpTests
     }
 
     [Test]
+    public async Task CreateDomain_ShouldReturnBadRequestWithTheReasonInTheDetail_WhenTheHostHasAPort()
+    {
+        // Act
+        using var response = await _client.PostAsJsonAsync("/api/domains", new { host = "127.0.0.1:18280" });
+        var problem = await ReadProblemAsync(response);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        problem.GetProperty("detail").GetString().Should().Be("Host must be a domain name, 'localhost' or an IPv4 address, without scheme, port or path.");
+        problem.GetProperty("errors").GetProperty("Host")[0].GetString().Should().Be("Host must be a domain name, 'localhost' or an IPv4 address, without scheme, port or path.");
+        Mock.Get(_app.Services.GetRequiredService<IDomainService>()).VerifyNoOtherCalls();
+    }
+
+    // The message names the field, not the type of the request body
+    [TestCase("{}")]
+    [TestCase("{\"host\":null}")]
+    [TestCase("{\"host\":\"\"}")]
+    public async Task CreateDomain_ShouldReturnBadRequestWithTheReasonInTheDetail_WhenTheHostIsMissing(string body)
+    {
+        // Act
+        using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+        using var response = await _client.PostAsync("/api/domains", content);
+        var problem = await ReadProblemAsync(response);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        problem.GetProperty("detail").GetString().Should().Be("The Host field is required.");
+        Mock.Get(_app.Services.GetRequiredService<IDomainService>()).VerifyNoOtherCalls();
+    }
+
+    [Test]
     public async Task CreateLink_ShouldReturnBadRequestWithTheReasonInTheDetail_WhenTheDestinationIsMissing()
     {
         // Act

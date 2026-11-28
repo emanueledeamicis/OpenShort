@@ -133,10 +133,27 @@ public class DomainsController : ControllerBase
     }
 }
 
+// The rule for the host of a new domain
+public static class DomainLimits
+{
+    // The longest name the DNS allows
+    public const int HostMaxLength = 253;
+
+    // A short link is found by the host the visitor asks for, without the port: a host is stored
+    // the way a browser sends it. Labels of letters, digits and hyphens, separated by dots: a
+    // domain name, "localhost" or the name of a machine, an IPv4 address. A port, a scheme or a
+    // path make a domain that no request matches. "_" is left out: it separates the host from the
+    // slug in the key of the redirect cache. A name with letters outside ASCII goes in its "xn--" form
+    public const string HostPattern = @"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$";
+    public const string InvalidHostMessage = "Host must be a domain name, 'localhost' or an IPv4 address, without scheme, port or path.";
+}
+
 public class CreateDomainDto
 {
-    [StringLength(255)]
-    public required string Host { get; set; }
+    [Required]
+    [StringLength(DomainLimits.HostMaxLength)]
+    [RegularExpression(DomainLimits.HostPattern, ErrorMessage = DomainLimits.InvalidHostMessage)]
+    public string Host { get; set; } = string.Empty;
 }
 
 public class UpdateDomainDto

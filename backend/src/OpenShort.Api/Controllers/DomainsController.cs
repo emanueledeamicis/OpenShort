@@ -139,12 +139,21 @@ public static class DomainLimits
     // The longest name the DNS allows
     public const int HostMaxLength = 253;
 
+    // A label of a name: at most 63 characters, never a hyphen at its ends
+    private const string Label = "[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?";
+    private const string Octet = "(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])";
+
+    // A browser reads a host whose last label is a number as an IPv4 address, in any of its
+    // short, octal or hexadecimal forms, and sends it written in full
+    private const string EndsWithANumber = @"(.*\.)?([0-9]+|0[xX][0-9A-Fa-f]*)$";
+
     // A short link is found by the host the visitor asks for, without the port: a host is stored
-    // the way a browser sends it. Labels of letters, digits and hyphens, separated by dots: a
-    // domain name, "localhost" or the name of a machine, an IPv4 address. A port, a scheme or a
-    // path make a domain that no request matches. "_" is left out: it separates the host from the
-    // slug in the key of the redirect cache. A name with letters outside ASCII goes in its "xn--" form
-    public const string HostPattern = @"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$";
+    // the way a browser sends it. Labels of letters, digits, hyphens and underscores, separated by
+    // dots: a domain name, "localhost" or the name of a machine. Or an IPv4 address written in
+    // full. A port, a scheme or a path make a domain that no request matches. A name with letters
+    // outside ASCII goes in its "xn--" form
+    public const string HostPattern =
+        "^((?!" + EndsWithANumber + ")" + Label + @"(\." + Label + ")*|" + Octet + @"(\." + Octet + "){3})$";
     public const string InvalidHostMessage = "Host must be a domain name, 'localhost' or an IPv4 address, without scheme, port or path.";
 }
 

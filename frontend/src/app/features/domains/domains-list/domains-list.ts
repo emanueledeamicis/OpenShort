@@ -11,6 +11,8 @@ import { Subscription } from 'rxjs';
 import { DomainService } from '../../../core/services/domain.service';
 import { Domain, DomainNotFoundBehavior, UpdateDomainDto } from '../../../core/models/api.models';
 
+type HostError = 'required' | 'port' | 'length' | 'ipv4' | 'host';
+
 @Component({
     selector: 'app-domains-list',
     standalone: true,
@@ -63,8 +65,13 @@ export class DomainsListComponent implements OnInit, OnDestroy {
         private cdr: ChangeDetectorRef
     ) {
         this.domainForm = this.fb.group({
-            host: ['', [Validators.required, DomainsListComponent.hostValidator]]
+            host: ['', DomainsListComponent.hostValidator]
         });
+
+        // The answer of the server is about the host that was sent, not the one being typed now
+        this.subscription.add(this.domainForm.valueChanges.subscribe(() => {
+            this.errorMessage = '';
+        }));
 
         this.settingsForm = this.fb.group({
             isActive: [true],
@@ -241,55 +248,107 @@ export class DomainsListComponent implements OnInit, OnDestroy {
         this.subscription.add(sub);
     }
 
-    // Same rule as the API: labels of letters, digits and hyphens, separated by dots
-    private static readonly hostPattern = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+    // Same rule as the API: labels of letters, digits, hyphens and underscores, separated by dots,
+    // or an IPv4 address written in full
+    private static readonly hostLabel = '[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?';
+    private static readonly hostOctet = '(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])';
+    private static readonly namePattern = new RegExp(`^${DomainsListComponent.hostLabel}(\\.${DomainsListComponent.hostLabel})*$`);
+    private static readonly ipv4Pattern = new RegExp(`^${DomainsListComponent.hostOctet}(\\.${DomainsListComponent.hostOctet}){3}$`);
+    // A browser reads a host whose last label is a number as an IPv4 address, in any of its forms
+    private static readonly endsWithANumber = /(^|\.)([0-9]+|0x[0-9a-f]*)$/;
     private static readonly hostMaxLength = 253;
+    private static readonly hostLabelMaxLength = 63;
 
-    // The host as it is stored, from what was typed or pasted: an address is reduced to its host,
-    // in lower case, and a name with letters outside ASCII to its "xn--" form. Null when no host
-    // can be read from it
-    private static readHost(value: string): { host: string; port: string } | null {
+    private static readonly hostErrorMessages: Record<HostError, string> = {
+        required: 'The host is required',
+        port: 'Remove the port: a short link is found by its host only (example.com, not example.com:8080)',
+        length: 'Each part between dots can be at most 63 characters, and the whole host 253',
+        ipv4: 'Write the IPv4 address in full: four numbers from 0 to 255 (192.168.1.10). A domain name cannot end with a number',
+        host: 'Enter a domain name, localhost or an IPv4 address: unaccented letters (a-z), digits, - and _ only, '
+            + 'in parts separated by single dots. A part cannot start or end with -'
+    };
+
+    // The host as it is stored, from what was typed or pasted: an http or https address is reduced
+    // to its host, in lower case, and a name with letters outside ASCII to its "xn--" form.
+    // Otherwise the reason why no host can be read from it
+    private static readHost(value: string): { host: string } | { error: HostError } {
         const text = value.trim();
-        if (!text || /\s/.test(text)) {
-            return null;
+        if (!text) {
+            return { error: 'required' };
         }
 
-        try {
-            const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `http://${text}`);
-            return { host: url.hostname, port: url.port };
-        } catch {
-            return null;
+        if (/\s/.test(text)) {
+            return { error: 'host' };
         }
+
+        const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(text);
+        if (scheme && !/^https?$/i.test(scheme[1])) {
+            return { error: 'host' };
+        }
+
+        let authority = (scheme ? text.slice(scheme[0].length) : text).split(/[/?#]/)[0];
+        // An e-mail address or an address with a user name: taking its host would hide a mistake
+        if (authority.includes('@')) {
+            return { error: 'host' };
+        }
+
+        // More than one colon is an IPv6 address, not a port
+        if (authority.split(':').length === 2 && /:[0-9]*$/.test(authority)) {
+            return { error: 'port' };
+        }
+
+        // The dot that ends a full name: the name is the same without it
+        if (authority.endsWith('.') && !authority.endsWith('..')) {
+            authority = authority.slice(0, -1);
+        }
+
+        let host = authority.toLowerCase();
+        if (/[^\x00-\x7f]/.test(host)) {
+            try {
+                host = new URL(`http://${host}`).hostname;
+            } catch {
+                return { error: 'host' };
+            }
+        }
+
+        if (host.length > DomainsListComponent.hostMaxLength
+            || host.split('.').some((label) => label.length > DomainsListComponent.hostLabelMaxLength)) {
+            return { error: 'length' };
+        }
+
+        if (DomainsListComponent.endsWithANumber.test(host)) {
+            return DomainsListComponent.ipv4Pattern.test(host) ? { host } : { error: 'ipv4' };
+        }
+
+        return DomainsListComponent.namePattern.test(host) ? { host } : { error: 'host' };
     }
 
     private static hostValidator(control: AbstractControl): ValidationErrors | null {
-        const value: string = control.value || '';
-        if (!value.trim()) {
-            return null;
-        }
-
-        const parsed = DomainsListComponent.readHost(value);
-        if (parsed?.port) {
-            return { port: true };
-        }
-
-        if (!parsed || parsed.host.length > DomainsListComponent.hostMaxLength || !DomainsListComponent.hostPattern.test(parsed.host)) {
-            return { host: true };
-        }
-
-        return null;
+        const result = DomainsListComponent.readHost(control.value || '');
+        return 'error' in result ? { [result.error]: true } : null;
     }
 
-    // Shown under the field when the host that will be stored is not what was typed
-    get hostToStore(): string | null {
+    // The error under the field. A missing host is not an error until the field has been left
+    get hostError(): string | null {
         const control = this.domainForm.get('host');
-        const value: string = control?.value || '';
-        if (!control?.valid) {
+        const error = Object.keys(control?.errors ?? {})[0] as HostError | undefined;
+        if (!error || (error === 'required' && !control?.touched)) {
             return null;
         }
 
-        const host = DomainsListComponent.readHost(value)?.host ?? null;
-        return host && host !== value ? host : null;
+        return DomainsListComponent.hostErrorMessages[error];
+    }
+
+    // Shown under the field when the host that will be stored is not what was typed. The spaces
+    // around it and the dot that ends it are dropped without a word
+    get hostToStore(): string | null {
+        const value: string = this.domainForm.get('host')?.value || '';
+        const result = DomainsListComponent.readHost(value);
+        if ('error' in result) {
+            return null;
+        }
+
+        return result.host !== value.trim().replace(/\.$/, '') ? result.host : null;
     }
 
     saveDomain() {
@@ -302,7 +361,8 @@ export class DomainsListComponent implements OnInit, OnDestroy {
         this.errorMessage = '';
         this.cdr.detectChanges();
 
-        const dto = { host: DomainsListComponent.readHost(this.domainForm.value.host)?.host ?? '' };
+        const result = DomainsListComponent.readHost(this.domainForm.value.host || '');
+        const dto = { host: 'error' in result ? '' : result.host };
 
         const sub = this.domainService.create(dto).subscribe({
             next: () => {

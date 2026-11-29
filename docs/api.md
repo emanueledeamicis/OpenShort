@@ -230,7 +230,7 @@ Request body:
 }
 ```
 
-The host is the name a visitor asks for, as a browser sends it: a domain name (`short.example.com`), `localhost` or the name of a machine, or an IPv4 address. It is made of labels of letters `a`-`z`, digits and `-`, separated by dots, and can be at most 253 characters. A scheme, a port, a path, `_`, an IPv6 address or a letter outside ASCII are rejected with `400 Bad Request`: a name with such letters goes in its `xn--` form. The host is stored in lower case. A domain stored with another host by a version before 0.4.1 is not touched. The domain is created active, and shows the OpenShort "link not found" page for links that do not exist. If the host already exists the response is `409 Conflict`.
+The host is the name a visitor asks for, as a browser sends it: a domain name (`short.example.com`), `localhost` or the name of a machine, or an IPv4 address. It is made of labels of letters `a`-`z`, digits, `-` and `_`, separated by dots. A label can be at most 63 characters and cannot start or end with `-`; the host can be at most 253 characters. A host whose last label is a number must be an IPv4 address written in full, four numbers from `0` to `255`: `127.1` or `example.123` are rejected. A scheme, a port, a path, an IPv6 address or a letter outside ASCII are rejected too, with `400 Bad Request`: a name with such letters goes in its `xn--` form. The host is stored in lower case. A domain stored with another host by a version before 0.4.1 is not touched. The domain is created active, and shows the OpenShort "link not found" page for links that do not exist. If the host already exists the response is `409 Conflict`.
 
 ### Update Domain Settings
 

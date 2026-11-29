@@ -102,6 +102,12 @@ public class RequestValidationTests
     [TestCase("a.b")]
     [TestCase("a")]
     [TestCase("3com.example")]
+    [TestCase("my_host.example.com")]
+    [TestCase("_dmarc.example.com")]
+    [TestCase("0.0.0.0")]
+    [TestCase("255.255.255.255")]
+    [TestCase("1.2.3.4.example")]
+    [TestCase("0x7f.example")]
     public void CreateDomainDto_ShouldAcceptAHost_MadeOfLabelsOfLettersDigitsAndHyphens(string host)
     {
         Validate(new CreateDomainDto { Host = host }).Should().BeEmpty();
@@ -125,13 +131,30 @@ public class RequestValidationTests
     [TestCase("example..com")]
     [TestCase("-example.com")]
     [TestCase("example-.com")]
-    [TestCase("my_host.example.com")]
     [TestCase("münchen.example")]
     [TestCase("ｅｘａｍｐｌｅ.com")]
     [TestCase("[::1]")]
     [TestCase("::1")]
     [TestCase("*.example.com")]
     public void CreateDomainDto_ShouldRefuseAHost_ThatNoRequestCanMatch(string host)
+    {
+        Validate(new CreateDomainDto { Host = host }).Should().BeEquivalentTo("Host");
+    }
+
+    // A browser turns these into an IPv4 address written in full, or refuses them: no request carries them
+    [TestCase("127.1")]
+    [TestCase("12345")]
+    [TestCase("256.1.1.1")]
+    [TestCase("999.999.999.999")]
+    [TestCase("1.2.3.4.5")]
+    [TestCase("1.2.3")]
+    [TestCase("017.0.0.1")]
+    [TestCase("127.0.0.01")]
+    [TestCase("example.123")]
+    [TestCase("example.0x7f")]
+    [TestCase("0x7f.0.0.1")]
+    [TestCase("0X7F000001")]
+    public void CreateDomainDto_ShouldRefuseAHost_EndingWithANumber_UnlessItIsAnIpv4AddressWrittenInFull(string host)
     {
         Validate(new CreateDomainDto { Host = host }).Should().BeEquivalentTo("Host");
     }

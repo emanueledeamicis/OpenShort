@@ -7,8 +7,6 @@ namespace OpenShort.Infrastructure.Services;
 // The links already resolved by the public redirect, kept in memory for a short time
 public class RedirectCache
 {
-    private const string KeyPrefix = "redirect";
-
     private readonly IMemoryCache _cache;
     private readonly object _removalLock = new();
 
@@ -79,6 +77,10 @@ public class RedirectCache
         previous.Cancel();
     }
 
-    // One entry for a link, however the host and the slug are written in the request
-    private static string BuildKey(string domain, string slug) => $"{KeyPrefix}_{domain.ToLowerInvariant()}_{slug.ToLowerInvariant()}";
+    // One entry for a link, however the host and the slug are written in the request. The two parts
+    // are kept apart: joined in one string, host "a_b" with slug "c" and host "a" with slug "b_c"
+    // would be the same entry
+    private readonly record struct Key(string Domain, string Slug);
+
+    private static Key BuildKey(string domain, string slug) => new(domain.ToLowerInvariant(), slug.ToLowerInvariant());
 }

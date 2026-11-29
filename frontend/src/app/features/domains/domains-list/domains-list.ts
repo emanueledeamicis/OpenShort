@@ -52,6 +52,8 @@ export class DomainsListComponent implements OnInit, OnDestroy {
     domainForm: FormGroup;
     settingsForm: FormGroup;
     selectedDomain: Domain | null = null;
+    // While the host is being typed, what is only unfinished is not reported as an error
+    hostFocused = false;
     linkCount = 0;
     // Links of the domain being turned off; null when the number could not be loaded
     deactivateLinkCount: number | null = null;
@@ -258,13 +260,15 @@ export class DomainsListComponent implements OnInit, OnDestroy {
     private static readonly endsWithANumber = /(^|\.)([0-9]+|0x[0-9a-f]*)$/;
     private static readonly hostMaxLength = 253;
     private static readonly hostLabelMaxLength = 63;
+    // The start of an address, or a part still waiting for the letters after its hyphen
+    private static readonly unfinishedHost = /^https?:\/{0,2}$|-$/i;
 
     private static readonly hostErrorMessages: Record<HostError, string> = {
         required: 'The host is required',
         port: 'Remove the port: a short link is found by its host only (example.com, not example.com:8080)',
         length: 'Each part between dots can be at most 63 characters, and the whole host 253',
         ipv4: 'Write the IPv4 address in full: four numbers from 0 to 255 (192.168.1.10). A domain name cannot end with a number',
-        host: 'Enter a domain name, localhost or an IPv4 address: unaccented letters (a-z), digits, - and _ only, '
+        host: 'Enter a domain name, localhost or an IPv4 address: letters, digits, - and _ only, '
             + 'in parts separated by single dots. A part cannot start or end with -'
     };
 
@@ -286,29 +290,39 @@ export class DomainsListComponent implements OnInit, OnDestroy {
             return { error: 'host' };
         }
 
-        let authority = (scheme ? text.slice(scheme[0].length) : text).split(/[/?#]/)[0];
+        const authority = (scheme ? text.slice(scheme[0].length) : text).split(/[/?#]/)[0];
         // An e-mail address or an address with a user name: taking its host would hide a mistake
         if (authority.includes('@')) {
             return { error: 'host' };
         }
 
         // More than one colon is an IPv6 address, not a port
-        if (authority.split(':').length === 2 && /:[0-9]*$/.test(authority)) {
+        if (authority.split(':').length === 2 && /:[0-9]+$/.test(authority)) {
             return { error: 'port' };
-        }
-
-        // The dot that ends a full name: the name is the same without it
-        if (authority.endsWith('.') && !authority.endsWith('..')) {
-            authority = authority.slice(0, -1);
         }
 
         let host = authority.toLowerCase();
         if (/[^\x00-\x7f]/.test(host)) {
+            // The browser would read these as a path and as an encoded character, and hide them
+            if (/[\\%]/.test(host)) {
+                return { error: 'host' };
+            }
+
             try {
                 host = new URL(`http://${host}`).hostname;
             } catch {
                 return { error: 'host' };
             }
+
+            // Digits of another script, turned into an address that was not written
+            if (DomainsListComponent.ipv4Pattern.test(host)) {
+                return { error: 'ipv4' };
+            }
+        }
+
+        // The dot that ends a full name: the name is the same without it
+        if (host.endsWith('.') && !host.endsWith('..')) {
+            host = host.slice(0, -1);
         }
 
         if (host.length > DomainsListComponent.hostMaxLength
@@ -333,6 +347,10 @@ export class DomainsListComponent implements OnInit, OnDestroy {
         const control = this.domainForm.get('host');
         const error = Object.keys(control?.errors ?? {})[0] as HostError | undefined;
         if (!error || (error === 'required' && !control?.touched)) {
+            return null;
+        }
+
+        if (this.hostFocused && DomainsListComponent.unfinishedHost.test((control?.value || '').trim())) {
             return null;
         }
 

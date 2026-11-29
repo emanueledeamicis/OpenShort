@@ -63,7 +63,8 @@
 </div>
 
 <!-- Create Domain Dialog -->
-<p-dialog header="Add New Domain" [(visible)]="showDialog" [modal]="true" [style]="{ width: '400px' }"
+<p-dialog header="Add New Domain" [(visible)]="showDialog" [modal]="true"
+    [style]="{ width: '400px', 'max-width': 'calc(100vw - 2rem)' }"
     [draggable]="false" [resizable]="false">
     <form [formGroup]="domainForm" (ngSubmit)="saveDomain()">
         <!-- Error Message -->
@@ -76,17 +77,18 @@
                     autocapitalize="none" autocomplete="off" spellcheck="false"
                     aria-describedby="hostError hostToStore hostHelp" aria-required="true"
                     [attr.aria-invalid]="hostError ? 'true' : null"
+                    (focus)="hostFocused = true" (blur)="hostFocused = false"
                     [disabled]="saving" />
                 <small id="hostError" class="text-red-500 break-words" role="alert" *ngIf="hostError">
                     {{ hostError }}
                 </small>
-                <small id="hostToStore" class="text-surface-600 dark:text-surface-300 break-all" aria-live="polite"
-                    *ngIf="hostToStore">
+                <small id="hostToStore" class="text-surface-600 dark:text-surface-300 break-all" *ngIf="hostToStore">
                     It will be added as <strong>{{ hostToStore }}</strong>
                 </small>
                 <small id="hostHelp" class="text-surface-500">
-                    A domain name (example.com), localhost or an IPv4 address, without port. From a pasted
-                    address (https://example.com/page) only the host is kept.
+                    A domain name (example.com), localhost or an IPv4 address, without port. IPv6 addresses
+                    are not supported. From a pasted http or https address (https://example.com/page) only
+                    the host is kept.
                 </small>
             </div>
         </div>

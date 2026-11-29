@@ -108,7 +108,8 @@ public class RequestValidationTests
     [TestCase("255.255.255.255")]
     [TestCase("1.2.3.4.example")]
     [TestCase("0x7f.example")]
-    public void CreateDomainDto_ShouldAcceptAHost_MadeOfLabelsOfLettersDigitsAndHyphens(string host)
+    [TestCase("0X7F.example")]
+    public void CreateDomainDto_ShouldAcceptAHost_ThatABrowserCanAskFor(string host)
     {
         Validate(new CreateDomainDto { Host = host }).Should().BeEmpty();
     }
@@ -154,6 +155,9 @@ public class RequestValidationTests
     [TestCase("example.0x7f")]
     [TestCase("0x7f.0.0.1")]
     [TestCase("0X7F000001")]
+    [TestCase("0x")]
+    [TestCase("example.0x")]
+    [TestCase("127.0.0.1\n")]
     public void CreateDomainDto_ShouldRefuseAHost_EndingWithANumber_UnlessItIsAnIpv4AddressWrittenInFull(string host)
     {
         Validate(new CreateDomainDto { Host = host }).Should().BeEquivalentTo("Host");

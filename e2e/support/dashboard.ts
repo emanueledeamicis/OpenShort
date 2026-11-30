@@ -87,7 +87,7 @@ export async function deactivateDomain(page: Page, host: string): Promise<void> 
 
 export async function sendMissingLinksTo(page: Page, host: string, url: string): Promise<void> {
     const dialog = await openDomainSettings(page, host);
-    await dialog.getByRole('radio').nth(1).check();
+    await dialog.getByRole('radio', { name: /Redirect to custom URL/ }).check();
     await dialog.locator('input[formcontrolname="notFoundRedirectUrl"]').fill(url);
     await dialog.getByRole('button', { name: 'Save settings' }).click();
 

@@ -44,33 +44,43 @@ async function waitForOpenShort(): Promise<void> {
     throw new Error('OpenShort did not answer within two minutes');
 }
 
+// Saves what the container wrote, for a test that failed, and removes it with its volumes
 function removeContainer(): void {
-    try {
-        docker('rm', '-f', settings.container);
-    } catch {
-        // There was none
+    const log = spawnSync('docker', ['logs', settings.container], { encoding: 'utf8' });
+    if (log.status === 0) {
+        fs.mkdirSync(path.dirname(settings.instanceLog), { recursive: true });
+        fs.writeFileSync(settings.instanceLog, log.output.join(''));
     }
+
+    spawnSync('docker', ['rm', '-f', '-v', settings.container]);
 }
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
     const landing = await startLandingServer();
 
     if (settings.startsContainer) {
-        // No volume: the database is new at every run
-        removeContainer();
-        docker('run', '-d', '--name', settings.container,
-            '-p', `127.0.0.1:${settings.shortLinksPort}:8080`,
-            '-p', `127.0.0.1:${settings.dashboardPort}:8081`,
-            settings.image);
-        await waitForOpenShort();
+        // One left by a run that was stopped
+        spawnSync('docker', ['rm', '-f', '-v', settings.container]);
+
+        try {
+            // No volume: the database is new at every run. The image is the one built here, never one
+            // of that name from a registry
+            docker('run', '-d', '--pull', 'never', '--name', settings.container,
+                '-p', `127.0.0.1:${settings.shortLinksPort}:8080`,
+                '-p', `127.0.0.1:${settings.dashboardPort}:8081`,
+                settings.image);
+            await waitForOpenShort();
+        } catch (error) {
+            // Nothing is left behind when the instance does not start
+            removeContainer();
+            landing.close();
+            throw error;
+        }
     }
 
     return async () => {
         landing.close();
         if (settings.startsContainer) {
-            // Kept for a test that failed: the container is gone when the run ends
-            fs.mkdirSync(path.dirname(settings.instanceLog), { recursive: true });
-            fs.writeFileSync(settings.instanceLog, spawnSync('docker', ['logs', settings.container], { encoding: 'utf8' }).output.join(''));
             removeContainer();
         }
     };

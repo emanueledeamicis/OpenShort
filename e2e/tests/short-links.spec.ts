@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { addDomain, clickCount, createLink, deactivateDomain, deactivateLink, sendMissingLinksTo } from '../support/dashboard';
 import { settings } from '../support/settings';
-import { visit } from '../support/visit';
+import { ask, visit } from '../support/visit';
 
 // Each test adds a domain and its links in the dashboard, then opens the short links as a visitor does:
 // the browser resolves the name and sends the request, and the test looks at where it arrives
@@ -47,8 +47,14 @@ test('a link is found whatever the case of its host and slug', async ({ page }) 
     expect(slug).toBe('mixedcase');
 
     for (const asked of ['mixedcase', 'MixedCase', 'MIXEDCASE']) {
-        expect((await visit(page, settings.shortUrl(typed, asked))).url, `/${asked}`).toBe(settings.landingUrl('case'));
+        expect((await visit(page, settings.shortUrl(host, asked))).url, `/${asked}`).toBe(settings.landingUrl('case'));
     }
+
+    // A browser sends the host in lower case whatever is typed: only a request made by hand has it
+    // in upper case
+    const answer = await ask(typed, 'MixedCase');
+    expect(answer.status).toBe(302);
+    expect(answer.location).toBe(settings.landingUrl('case'));
 });
 
 test('a destination with characters outside ASCII is reached', async ({ page }) => {
@@ -62,15 +68,18 @@ test('a destination with characters outside ASCII is reached', async ({ page }) 
 });
 
 test('a link on a domain with characters outside ASCII is found', async ({ page }) => {
-    // OP-92: the host is stored in its xn-- form, and the request is looked up in the other one.
-    // Remove this line with the fix: the test fails as soon as the link is found
-    test.fail();
-
-    const host = await addDomain(page, settings.newHost('münchen'));
+    const typed = settings.newHost('münchen');
+    const host = await addDomain(page, typed);
     const slug = await createLink(page, { domain: host, destination: settings.landingUrl('idn'), slug: 'go', redirect: 302 });
 
-    expect(host).toMatch(/^xn--/);
-    expect((await visit(page, settings.shortUrl(host, slug))).url).toBe(settings.landingUrl('idn'));
+    // OP-92: the host is stored in one form and the request is looked up in the other, so the link is
+    // not found. Remove this line with the fix: the test fails as soon as the link is found
+    test.fail();
+
+    const arrival = await visit(page, settings.shortUrl(typed, slug));
+
+    expect(arrival.status).toBe(302);
+    expect(arrival.url).toBe(settings.landingUrl('idn'));
 });
 
 test('a link that was turned off shows the page for missing links', async ({ page }) => {

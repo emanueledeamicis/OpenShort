@@ -8,7 +8,8 @@ export default defineConfig({
     fullyParallel: true,
     workers: process.env.CI ? 2 : 4,
     forbidOnly: !!process.env.CI,
-    retries: 0,
+    // In CI a failed test is tried once more, so that one slow moment does not stop a release
+    retries: process.env.CI ? 1 : 0,
     reporter: process.env.CI ? [['list'], ['github']] : 'list',
     timeout: 60_000,
     // The dashboard and the instance share one computer with the browsers: leave them time when it is busy

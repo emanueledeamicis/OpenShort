@@ -13,7 +13,7 @@ env:
   IMAGE_NAME: catokx/openshort
 
 jobs:
-  # Nothing is published when the tests, the frontend build or the image check fail
+  # Nothing is published when the tests, the frontend build, the image check or the end to end tests fail
   checks:
     uses: ./.github/workflows/ci.yml
 

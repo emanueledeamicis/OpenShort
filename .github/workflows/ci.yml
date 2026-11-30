@@ -155,3 +155,13 @@ jobs:
       - name: Show the log of the instance
         if: ${{ !success() }}
         run: cat e2e/test-results/openshort.log || true
+
+      # The trace of each failed test, to open with "npx playwright show-trace"
+      - name: Keep the traces of the failed tests
+        if: ${{ !success() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-test-results
+          path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7

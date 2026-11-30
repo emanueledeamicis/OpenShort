@@ -335,7 +335,7 @@ They start the image in a container of their own, with an empty database, use th
 cd e2e
 npm ci
 npx playwright install chromium
-npm run image   # builds the image from the sources
+npm run image   # builds the image from the sources: repeat after changing them
 npm test
 ```
 

@@ -109,3 +109,45 @@ jobs:
       - name: Show the container log
         if: ${{ !success() }}
         run: docker logs openshort || true
+
+  e2e:
+    name: End to end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # The same image as the "Docker image" job, read from the layers that job writes on main
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: backend/Dockerfile
+          load: true
+          tags: openshort-e2e:local
+          cache-from: type=gha
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: e2e/.nvmrc
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install dependencies
+        working-directory: e2e
+        run: npm ci
+
+      - name: Install the browser
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      # The tests start the image in a container of their own and open the short links in the browser
+      - name: Test
+        working-directory: e2e
+        run: npm test

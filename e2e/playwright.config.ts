@@ -1,0 +1,27 @@
+import { defineConfig, devices } from '@playwright/test';
+import { settings } from './support/settings';
+
+export default defineConfig({
+    testDir: './tests',
+    globalSetup: './support/global-setup.ts',
+    // Every test uses domains of its own, so they can run side by side against one instance
+    fullyParallel: true,
+    workers: 4,
+    forbidOnly: !!process.env.CI,
+    retries: 0,
+    reporter: process.env.CI ? [['list'], ['github']] : 'list',
+    timeout: 60_000,
+    use: {
+        baseURL: settings.dashboardUrl,
+        trace: 'retain-on-failure'
+    },
+    projects: [
+        // Sets the admin password of a new instance, signs in and keeps the session for the tests
+        { name: 'sign in', testMatch: /sign-in\.setup\.ts/ },
+        {
+            name: 'chromium',
+            use: { ...devices['Desktop Chrome'], storageState: settings.sessionFile },
+            dependencies: ['sign in']
+        }
+    ]
+});

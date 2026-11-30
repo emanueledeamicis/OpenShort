@@ -72,9 +72,8 @@ test('a link on a domain with characters outside ASCII is found', async ({ page 
     const host = await addDomain(page, typed);
     const slug = await createLink(page, { domain: host, destination: settings.landingUrl('idn'), slug: 'go', redirect: 302 });
 
-    // OP-92: the host is stored in one form and the request is looked up in the other, so the link is
-    // not found. Remove this line with the fix: the test fails as soon as the link is found
-    test.fail();
+    // What is typed is stored in the form a browser asks for
+    expect(host).toMatch(/^xn--/);
 
     const arrival = await visit(page, settings.shortUrl(typed, slug));
 

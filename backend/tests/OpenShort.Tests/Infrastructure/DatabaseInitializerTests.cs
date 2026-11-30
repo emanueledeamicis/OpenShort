@@ -651,6 +651,96 @@ public class DatabaseInitializerTests
         _loggerProvider.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Warning);
     }
 
+    [Test]
+    public async Task Initialize_ShouldStoreAnInternationalHostInItsAsciiForm_WithItsLinks()
+    {
+        // Arrange: a domain as 0.4.0 stored it, the only way it worked then
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync("münchen.example", "one", "two");
+        await AddDomainAsync("example.com", "one");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example", "example.com");
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one", "xn--mnchen-3ya.example/two", "example.com/one");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Information && entry.Message.Contains("münchen.example"))
+            .Which.Message.Should().Contain("xn--mnchen-3ya.example");
+        _loggerProvider.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Warning);
+    }
+
+    [Test]
+    public async Task Initialize_ShouldChangeNothing_WhenTheHostsAreAlreadyInTheirAsciiForm()
+    {
+        // Arrange
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync("münchen.example", "one");
+        await StartAsync(resetPassword: null);
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example");
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one");
+        _loggerProvider.Entries.Should().NotContain(entry => entry.Message.Contains("xn--"));
+    }
+
+    [Test]
+    public async Task Initialize_ShouldLeaveAnInternationalHostAndWarn_WhenItsAsciiFormIsADomainToo()
+    {
+        // Arrange
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync("münchen.example", "one");
+        await AddDomainAsync("xn--mnchen-3ya.example", "one");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "münchen.example", "xn--mnchen-3ya.example");
+        (await GetLinksAsync()).Should().BeEquivalentTo("münchen.example/one", "xn--mnchen-3ya.example/one");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning)
+            .Which.Message.Should().Contain("münchen.example").And.Contain("xn--mnchen-3ya.example");
+    }
+
+    [Test]
+    public async Task Initialize_ShouldLeaveAHostThatHasNoAsciiFormAndWarn()
+    {
+        // Arrange: a label that is too long once written in the "xn--" form
+        var host = new string('ü', 70) + ".example";
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync(host, "one");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", host);
+        (await GetLinksAsync()).Should().BeEquivalentTo(host + "/one");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning).Which.Message.Should().Contain(host);
+    }
+
+    private Task<bool> AddDomainAsync(string host, params string[] slugs) => WithScopeAsync(async services =>
+    {
+        var context = services.GetRequiredService<AppDbContext>();
+        context.Domains.Add(new Domain { Host = host });
+        context.Links.AddRange(slugs.Select(slug => new Link { Slug = slug, Domain = host, DestinationUrl = "https://example.com/" + slug }));
+        await context.SaveChangesAsync();
+        return true;
+    });
+
+    private Task<List<string>> GetHostsAsync() => WithScopeAsync(services =>
+        services.GetRequiredService<AppDbContext>().Domains.Select(domain => domain.Host).ToListAsync());
+
+    private Task<List<string>> GetLinksAsync() => WithScopeAsync(services =>
+        services.GetRequiredService<AppDbContext>().Links.Select(link => link.Domain + "/" + link.Slug).ToListAsync());
+
     private const int RecoveryCodeCount = 10;
 
     // Same steps as the two-factor endpoints: a secret, the recovery codes, then the flag

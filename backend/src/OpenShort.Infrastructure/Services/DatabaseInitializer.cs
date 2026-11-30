@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using OpenShort.Core;
 using OpenShort.Core.Entities;
 using OpenShort.Core.Interfaces;
 using OpenShort.Infrastructure.Data;
@@ -38,6 +39,9 @@ public class DatabaseInitializer
     private const string AdminTwoFactorResetFailedMessage = "Failed to turn off two-factor authentication for the admin account, it is still on: {Errors}";
     private const string AdminTwoFactorResetCleanupFailedMessage = "The secret or the recovery codes of the admin account were not removed: {Errors}. They are removed at the next start, as long as {Variable} is set.";
     private const string AdminTwoFactorResetCompletedMessage = "Two-factor authentication was turned off for the admin account because {Variable} is set. Remove the variable: as long as it is set, this happens at every start.";
+    private const string InternationalHostConvertedMessage = "The domain {Host} is now stored as {StoredHost}, the form browsers ask for. Its links were moved with it.";
+    private const string InternationalHostNotConvertedMessage = "The domain {Host} has characters outside ASCII and cannot be written in the xn-- form: its links are not reachable. Delete it and add it again.";
+    private const string InternationalHostAlreadyStoredMessage = "The domain {Host} was not changed to {StoredHost}, the form browsers ask for, because that domain exists too. The links of the first are not reachable: create them again on the second, then delete the first.";
     private const string AdminUserNotRecreatedMessage = "The default admin user was deleted and is not created again: another administrator can sign in.";
 
     private readonly AppDbContext _context;
@@ -81,6 +85,7 @@ public class DatabaseInitializer
         await _context.Database.EnsureCreatedAsync();
         await EnsureJwtKeyAsync();
         await EnsureDefaultDomainAsync();
+        await StoreInternationalHostsInAsciiFormAsync();
         await EnsureDefaultSettingsAsync();
         await EnsureAdminRoleAsync();
         await EnsureAdminUserAsync();
@@ -112,6 +117,42 @@ public class DatabaseInitializer
             IsActive = true
         });
         await _context.SaveChangesAsync();
+    }
+
+    // Until 0.4.0 a domain with characters outside ASCII worked only when stored with those characters.
+    // Requests are now looked up by the "xn--" form, the only one that can be added: the domains stored
+    // the old way are moved to it, with their links
+    private async Task StoreInternationalHostsInAsciiFormAsync()
+    {
+        var domains = await _context.Domains.ToListAsync();
+
+        foreach (var domain in domains.Where(domain => !System.Text.Ascii.IsValid(domain.Host)).ToList())
+        {
+            var host = domain.Host;
+
+            if (!HostNames.TryGetStoredForm(host, out var storedHost))
+            {
+                _logger.LogWarning(InternationalHostNotConvertedMessage, host);
+                continue;
+            }
+
+            if (domains.Any(other => string.Equals(other.Host, storedHost, StringComparison.OrdinalIgnoreCase)))
+            {
+                _logger.LogWarning(InternationalHostAlreadyStoredMessage, host, storedHost);
+                continue;
+            }
+
+            // The domain and its links together, or neither
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await _context.Links
+                .Where(link => link.Domain == host)
+                .ExecuteUpdateAsync(links => links.SetProperty(link => link.Domain, storedHost));
+            domain.Host = storedHost;
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            _logger.LogInformation(InternationalHostConvertedMessage, host, storedHost);
+        }
     }
 
     private async Task EnsureDefaultSettingsAsync()

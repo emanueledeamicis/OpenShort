@@ -48,6 +48,30 @@ public class RedirectControllerTests
         };
     }
 
+    // The host of the request is looked up as hosts are stored: without port, in lower case, an
+    // international name in its "xn--" form
+    [TestCase("example.com", "example.com")]
+    [TestCase("Example.COM", "example.com")]
+    [TestCase("example.com:8080", "example.com")]
+    [TestCase("xn--mnchen-3ya.example", "xn--mnchen-3ya.example")]
+    [TestCase("XN--MNCHEN-3YA.example:8080", "xn--mnchen-3ya.example")]
+    [TestCase("münchen.example", "xn--mnchen-3ya.example")]
+    [TestCase("MÜNCHEN.example", "xn--mnchen-3ya.example")]
+    [TestCase("127.0.0.1:18280", "127.0.0.1")]
+    public async Task RedirectToUrl_ShouldLookTheLinkUp_ByTheHostAsItIsStored(string asked, string stored)
+    {
+        // Arrange
+        _controller.HttpContext.Request.Headers.Host = asked;
+        var link = new Link { Slug = "go", DestinationUrl = "https://example.com/landing", Domain = stored, RedirectType = RedirectType.Temporary };
+        _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync(stored, "go")).ReturnsAsync(link);
+
+        // Act
+        var result = await _controller.RedirectToUrl("go");
+
+        // Assert
+        result.Should().BeOfType<RedirectResult>().Which.Url.Should().Be("https://example.com/landing");
+    }
+
     [Test]
     public async Task RedirectToUrl_ShouldRedirect_WhenLinkExistsAndActive()
     {

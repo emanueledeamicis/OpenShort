@@ -327,6 +327,18 @@ npm test -- --watch=false
 npm run build
 ```
 
+### End to end tests
+
+They start the image in a container of their own, with an empty database, use the dashboard in a browser and open the short links on names under `.localhost`. They need Docker and Node.js.
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+npm run image   # builds the image from the sources: repeat after changing them
+npm test
+```
+
 ## Project Structure
 
 ```text
@@ -338,6 +350,7 @@ OpenShort/
 |   |   `-- OpenShort.Infrastructure/  # Data access and services
 |   `-- tests/
 |       `-- OpenShort.Tests/           # Unit tests
+|-- e2e/                               # End to end tests, in a browser
 |-- frontend/
 |   `-- src/
 |       |-- app/

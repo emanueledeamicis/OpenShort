@@ -151,3 +151,7 @@ jobs:
       - name: Test
         working-directory: e2e
         run: npm test
+
+      - name: Show the log of the instance
+        if: ${{ !success() }}
+        run: cat e2e/test-results/openshort.log || true

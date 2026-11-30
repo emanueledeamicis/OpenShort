@@ -1,5 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { settings } from './settings';
 
 function docker(...args: string[]): string {
@@ -66,6 +68,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     return async () => {
         landing.close();
         if (settings.startsContainer) {
+            // Kept for a test that failed: the container is gone when the run ends
+            fs.mkdirSync(path.dirname(settings.instanceLog), { recursive: true });
+            fs.writeFileSync(settings.instanceLog, spawnSync('docker', ['logs', settings.container], { encoding: 'utf8' }).output.join(''));
             removeContainer();
         }
     };

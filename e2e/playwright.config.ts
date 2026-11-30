@@ -6,11 +6,13 @@ export default defineConfig({
     globalSetup: './support/global-setup.ts',
     // Every test uses domains of its own, so they can run side by side against one instance
     fullyParallel: true,
-    workers: 4,
+    workers: process.env.CI ? 2 : 4,
     forbidOnly: !!process.env.CI,
     retries: 0,
     reporter: process.env.CI ? [['list'], ['github']] : 'list',
     timeout: 60_000,
+    // The dashboard and the instance share one computer with the browsers: leave them time when it is busy
+    expect: { timeout: 15_000 },
     use: {
         baseURL: settings.dashboardUrl,
         trace: 'retain-on-failure'

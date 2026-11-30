@@ -24,6 +24,8 @@ export const settings = {
     // The default is the password given to the container the tests start: it protects nothing
     password: process.env.E2E_PASSWORD ?? 'E2e-test-pw-1',
     sessionFile: path.join(__dirname, '..', '.auth', 'session.json'),
+    // What the container wrote, saved when the run ends
+    instanceLog: path.join(__dirname, '..', 'test-results', 'openshort.log'),
     landingPort,
 
     // A host no other test uses, so that the tests can run side by side and more than once

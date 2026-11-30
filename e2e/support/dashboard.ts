@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import { expect, Locator, Page } from '@playwright/test';
+import { settings } from './settings';
 
 // What a person does in the dashboard, so that the tests read as what they check
 
@@ -96,10 +98,12 @@ export async function sendMissingLinksTo(page: Page, host: string, url: string):
 // The number of visits counted for a link. No screen shows it yet, so it is read from the API with the
 // session of the dashboard
 export async function clickCount(page: Page, domain: string, slug: string): Promise<number> {
-    await page.goto('/links');
-    const listed = page.waitForResponse(response => response.url().endsWith('/api/links') && response.request().method() === 'GET');
-    await page.reload();
-    const links: { domain: string; slug: string; clickCount: number }[] = await (await listed).json();
+    const session: { origins: { localStorage: { name: string; value: string }[] }[] } = JSON.parse(fs.readFileSync(settings.sessionFile, 'utf8'));
+    const token = session.origins.flatMap(origin => origin.localStorage).find(item => item.name === 'auth_token')!.value;
+
+    const response = await page.request.get(`${settings.dashboardUrl}/api/links`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(response.status(), 'listing the links').toBe(200);
+    const links: { domain: string; slug: string; clickCount: number }[] = await response.json();
 
     return links.find(link => link.domain === domain && link.slug === slug)!.clickCount;
 }

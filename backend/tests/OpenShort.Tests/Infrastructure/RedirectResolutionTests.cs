@@ -346,6 +346,17 @@ public class RedirectResolutionTests
     }
 
     [Test]
+    public async Task TryGet_ShouldNotFindTheLinkOfAnotherHost_WhenTheHostAndTheSlugHaveUnderscores()
+    {
+        var stored = await AddLinkAsync();
+        _redirectCache.Set("a_b", "c", stored, TimeSpan.FromMinutes(10), _redirectCache.TakeSnapshot());
+
+        _redirectCache.TryGet("a", "b_c", out _).Should().BeFalse();
+        _redirectCache.TryGet("a_b", "c", out var link).Should().BeTrue();
+        link.Should().BeSameAs(stored);
+    }
+
+    [Test]
     public async Task Remove_ShouldFindTheLink_WhateverTheCaseOfTheSlug()
     {
         var stored = await AddLinkAsync();

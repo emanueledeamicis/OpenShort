@@ -317,6 +317,11 @@ npm start
 
 Frontend dev server: `http://localhost:4200`
 
+**Run tests:**
+```bash
+npm test -- --watch=false
+```
+
 **Build for production:**
 ```bash
 npm run build

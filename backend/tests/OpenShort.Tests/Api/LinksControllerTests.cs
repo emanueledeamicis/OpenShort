@@ -84,6 +84,25 @@ public class LinksControllerTests
         dbLink.Should().NotBeNull();
     }
 
+    // A client of 0.4.0 names an international domain with its own characters
+    [TestCase("xn--mnchen-3ya.example")]
+    [TestCase("münchen.example")]
+    [TestCase(" MÜNCHEN.Example ")]
+    public async Task CreateLink_ShouldCreateTheLinkOnTheStoredHost_WhenTheDomainIsInternational(string domain)
+    {
+        // Arrange
+        _context.Domains.Add(new Domain { Host = "xn--mnchen-3ya.example", IsActive = true });
+        await _context.SaveChangesAsync();
+        var dto = new CreateLinkDto { DestinationUrl = "https://example.com", Slug = "go", Domain = domain };
+
+        // Act
+        var result = await _controller.CreateLink(dto);
+
+        // Assert
+        result.Result.Should().BeOfType<CreatedAtActionResult>()
+            .Which.Value.Should().BeOfType<Link>().Which.Domain.Should().Be("xn--mnchen-3ya.example");
+    }
+
     [Test]
     public async Task CreateLink_ShouldAutoGenerateSlug_WhenSlugIsEmpty()
     {

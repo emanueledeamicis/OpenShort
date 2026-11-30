@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using OpenShort.Api.Validation;
+using OpenShort.Core;
 using OpenShort.Core.Entities;
 using OpenShort.Core.Interfaces;
 using System.Net;
@@ -39,8 +40,9 @@ public class RedirectController : ControllerBase
                 return BadRequest();
             }
 
-            // Domain without port, in lower case as the hosts are stored
-            var host = Request.Host.Host.ToLowerInvariant();
+            // The host as the browser sent it, without port: Request.Host turns a name written as "xn--"
+            // back into its characters, and no stored host would match it
+            HostNames.TryGetStoredForm(new HostString(Request.Headers.Host.ToString()).Host, out var host);
 
             // Get link and track click internally
             var link = await _linkService.ResolveAndTrackRedirectAsync(host, slug);
@@ -94,7 +96,7 @@ public class RedirectController : ControllerBase
 
     private ContentResult BuildOpenShortNotFoundPage(string host, string slug)
     {
-        var safeHost = WebUtility.HtmlEncode(host);
+        var safeHost = WebUtility.HtmlEncode(HostNames.GetDisplayForm(host));
         var safeSlug = WebUtility.HtmlEncode(slug);
         var templatePath = Path.Combine(_environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot"), MissingLinkTemplateFileName);
         var template = System.IO.File.Exists(templatePath)

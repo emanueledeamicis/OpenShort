@@ -651,6 +651,270 @@ public class DatabaseInitializerTests
         _loggerProvider.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Warning);
     }
 
+    [Test]
+    public async Task Initialize_ShouldStoreAnInternationalHostInItsAsciiForm_WithItsLinks()
+    {
+        // Arrange: a domain as 0.4.0 stored it, the only way it worked then
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync("münchen.example", "one", "two");
+        await AddDomainAsync("example.com", "one");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example", "example.com");
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one", "xn--mnchen-3ya.example/two", "example.com/one");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Information && entry.Message.Contains("münchen.example"))
+            .Which.Message.Should().Contain("xn--mnchen-3ya.example");
+        _loggerProvider.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Warning);
+    }
+
+    [Test]
+    public async Task Initialize_ShouldChangeNothing_WhenTheHostsAreAlreadyInTheirAsciiForm()
+    {
+        // Arrange
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync("münchen.example", "one");
+        await StartAsync(resetPassword: null);
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example");
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one");
+        _loggerProvider.Entries.Should().NotContain(entry => entry.Message.Contains("xn--"));
+    }
+
+    [Test]
+    public async Task Initialize_ShouldKeepTheInternationalHostAndTheLinksOfBoth_WhenItsAsciiFormIsADomainToo()
+    {
+        // Arrange: 0.4.0 let both be added, and only the one with the characters worked
+        await StartAsync(resetPassword: null);
+        await AddDomainWithNotFoundUrlAsync("münchen.example", "https://example.com/not-found", "one", "two");
+        await AddDomainAsync("xn--mnchen-3ya.example", "three");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example");
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one", "xn--mnchen-3ya.example/two", "xn--mnchen-3ya.example/three");
+        (await GetNotFoundUrlAsync("xn--mnchen-3ya.example")).Should().Be("https://example.com/not-found");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Information && entry.Message.Contains("münchen.example"));
+        _loggerProvider.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Warning);
+    }
+
+    [Test]
+    public async Task Initialize_ShouldKeepTheLinkOfTheInternationalHost_WhenItsAsciiFormIsADomainWithTheSameSlug()
+    {
+        // Arrange: in 0.4.0 the short link "two" went to the destination of the first domain
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync("münchen.example", "one", "two");
+        await AddDomainAsync("xn--mnchen-3ya.example", "two", "three");
+        await AddDomainAsync("example.com", "two");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert: the link of another domain with that slug is not touched
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example", "example.com");
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one", "xn--mnchen-3ya.example/two", "xn--mnchen-3ya.example/three", "example.com/two");
+        (await GetDestinationAsync("xn--mnchen-3ya.example", "two")).Should().Be("https://example.com/münchen.example/two");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning)
+            .Which.Message.Should().Contain("two").And.Contain("https://example.com/xn--mnchen-3ya.example/two");
+
+        // Act: a second start
+        _loggerProvider.Entries.Clear();
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one", "xn--mnchen-3ya.example/two", "xn--mnchen-3ya.example/three", "example.com/two");
+        _loggerProvider.Entries.Should().NotContain(entry => entry.Message.Contains("xn--"));
+    }
+
+    [Test]
+    public async Task Initialize_ShouldKeepTheLinksOfBoth_WhenTheirSlugsAreDifferentForTheDatabase()
+    {
+        // Arrange: SQLite reads "TWO" and "two" as two slugs, so it can hold both
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync("münchen.example", "two");
+        await AddDomainAsync("xn--mnchen-3ya.example", "TWO");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/two", "xn--mnchen-3ya.example/TWO");
+        _loggerProvider.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Warning);
+    }
+
+    [Test]
+    public async Task Initialize_ShouldKeepTheLinksOfTheInternationalHost_WhenManySlugsAreOnItsAsciiFormToo()
+    {
+        // Arrange: more links to delete than one command takes
+        var slugs = Enumerable.Range(0, 1200).Select(number => "slug-" + number).ToArray();
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync("münchen.example", slugs);
+        await AddDomainAsync("xn--mnchen-3ya.example", slugs);
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example");
+        (await GetLinksAsync()).Should().BeEquivalentTo(slugs.Select(slug => "xn--mnchen-3ya.example/" + slug));
+        (await GetDestinationAsync("xn--mnchen-3ya.example", "slug-700")).Should().Be("https://example.com/münchen.example/slug-700");
+        _loggerProvider.Entries.Count(entry => entry.Level == LogLevel.Warning).Should().Be(slugs.Length);
+    }
+
+    // The same name, with the accent as a separate character and in the letter: 0.4.0 looked requests
+    // up by the second, whichever was added first
+    [TestCase("mu\u0308nchen.example", "münchen.example")]
+    [TestCase("münchen.example", "mu\u0308nchen.example")]
+    public async Task Initialize_ShouldStoreOneDomain_WhenTwoInternationalHostsHaveTheSameAsciiForm(string first, string second)
+    {
+        // Arrange
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync(first, "two", first == "münchen.example" ? "three" : "one");
+        await AddDomainAsync(second, "two", second == "münchen.example" ? "three" : "one");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example");
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one", "xn--mnchen-3ya.example/two", "xn--mnchen-3ya.example/three");
+        (await GetDestinationAsync("xn--mnchen-3ya.example", "two")).Should().Be("https://example.com/münchen.example/two");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning)
+            .Which.Message.Should().Contain("https://example.com/mu\u0308nchen.example/two");
+    }
+
+    [Test]
+    public async Task Initialize_ShouldLeaveAHostThatHasNoAsciiFormAndWarn()
+    {
+        // Arrange: a label that is too long once written in the "xn--" form
+        var host = new string('ü', 70) + ".example";
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync(host, "one");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", host);
+        (await GetLinksAsync()).Should().BeEquivalentTo(host + "/one");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning).Which.Message.Should().Contain(host);
+    }
+
+    // Hosts 0.4.0 accepted that no request asks for, with or without the conversion
+    [TestCase("münchen.example:8080")]
+    [TestCase("https://münchen.example/")]
+    [TestCase("münchen example")]
+    public async Task Initialize_ShouldLeaveAnInternationalHostAndWarn_WhenNoRequestCanAskForIt(string host)
+    {
+        // Arrange
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync(host, "one");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", host);
+        (await GetLinksAsync()).Should().BeEquivalentTo(host + "/one");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning).Which.Message.Should().Contain(host);
+    }
+
+    [Test]
+    public async Task Initialize_ShouldStartAndWarn_WhenTheLinksOfAnInternationalHostCannotBeMoved()
+    {
+        // Arrange: a link left without its domain, with the host and the slug the moved link would take
+        await StartAsync(resetPassword: null);
+        await AddDomainAsync("münchen.example", "one", "two");
+        await AddLinkAsync("xn--mnchen-3ya.example", "one");
+        await AddDomainAsync("zürich.example", "one");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert: nothing of the first is changed, and the second is still converted
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "münchen.example", "xn--zrich-kva.example");
+        (await GetLinksAsync()).Should().BeEquivalentTo("münchen.example/one", "münchen.example/two", "xn--mnchen-3ya.example/one", "xn--zrich-kva.example/one");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning).Which.Message.Should().Contain("münchen.example");
+    }
+
+    [Test]
+    public async Task Initialize_ShouldChangeNothing_WhenTheLinksCannotBeMovedAfterALinkWasDeleted()
+    {
+        // Arrange: the other domain has a link to delete, and a link without domain stops the move
+        await StartAsync(resetPassword: null);
+        await AddDomainWithNotFoundUrlAsync("münchen.example", "https://example.com/not-found", "one", "two");
+        await AddDomainWithNotFoundUrlAsync("XN--MNCHEN-3YA.EXAMPLE", "https://example.com/other-not-found", "two", "three");
+        await AddLinkAsync("xn--mnchen-3ya.example", "one");
+        _loggerProvider.Entries.Clear();
+
+        // Act
+        await StartAsync(resetPassword: null);
+
+        // Assert
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "münchen.example", "XN--MNCHEN-3YA.EXAMPLE");
+        (await GetLinksAsync()).Should().BeEquivalentTo(
+            "münchen.example/one", "münchen.example/two", "XN--MNCHEN-3YA.EXAMPLE/two", "XN--MNCHEN-3YA.EXAMPLE/three", "xn--mnchen-3ya.example/one");
+        (await GetDestinationAsync("XN--MNCHEN-3YA.EXAMPLE", "two")).Should().Be("https://example.com/XN--MNCHEN-3YA.EXAMPLE/two");
+        (await GetNotFoundUrlAsync("münchen.example")).Should().Be("https://example.com/not-found");
+        (await GetNotFoundUrlAsync("XN--MNCHEN-3YA.EXAMPLE")).Should().Be("https://example.com/other-not-found");
+        _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning)
+            .Which.Message.Should().Contain("münchen.example").And.Contain("delete that link");
+    }
+
+    private Task<bool> AddDomainAsync(string host, params string[] slugs) => AddDomainWithNotFoundUrlAsync(host, null, slugs);
+
+    private Task<bool> AddLinkAsync(string host, string slug) => WithScopeAsync(async services =>
+    {
+        var context = services.GetRequiredService<AppDbContext>();
+        context.Links.Add(new Link { Slug = slug, Domain = host, DestinationUrl = "https://example.com/" + slug });
+        await context.SaveChangesAsync();
+        return true;
+    });
+
+    private Task<string> GetDestinationAsync(string host, string slug) => WithScopeAsync(services =>
+        services.GetRequiredService<AppDbContext>().Links.Where(link => link.Domain == host && link.Slug == slug).Select(link => link.DestinationUrl).SingleAsync());
+
+    private Task<string?> GetNotFoundUrlAsync(string host) => WithScopeAsync(services =>
+        services.GetRequiredService<AppDbContext>().Domains.Where(domain => domain.Host == host).Select(domain => domain.NotFoundRedirectUrl).SingleAsync());
+
+    private Task<bool> AddDomainWithNotFoundUrlAsync(string host, string? notFoundUrl, params string[] slugs) => WithScopeAsync(async services =>
+    {
+        var context = services.GetRequiredService<AppDbContext>();
+        context.Domains.Add(new Domain
+        {
+            Host = host,
+            NotFoundBehavior = notFoundUrl == null ? DomainNotFoundBehavior.OpenShortPage : DomainNotFoundBehavior.RedirectToCustomUrl,
+            NotFoundRedirectUrl = notFoundUrl
+        });
+        context.Links.AddRange(slugs.Select(slug => new Link { Slug = slug, Domain = host, DestinationUrl = $"https://example.com/{host}/{slug}" }));
+        await context.SaveChangesAsync();
+        return true;
+    });
+
+    private Task<List<string>> GetHostsAsync() => WithScopeAsync(services =>
+        services.GetRequiredService<AppDbContext>().Domains.Select(domain => domain.Host).ToListAsync());
+
+    private Task<List<string>> GetLinksAsync() => WithScopeAsync(services =>
+        services.GetRequiredService<AppDbContext>().Links.Select(link => link.Domain + "/" + link.Slug).ToListAsync());
+
     private const int RecoveryCodeCount = 10;
 
     // Same steps as the two-factor endpoints: a secret, the recovery codes, then the flag

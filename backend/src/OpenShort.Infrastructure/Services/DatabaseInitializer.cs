@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using OpenShort.Core;
 using OpenShort.Core.Entities;
 using OpenShort.Core.Interfaces;
 using OpenShort.Infrastructure.Data;
@@ -38,6 +39,12 @@ public class DatabaseInitializer
     private const string AdminTwoFactorResetFailedMessage = "Failed to turn off two-factor authentication for the admin account, it is still on: {Errors}";
     private const string AdminTwoFactorResetCleanupFailedMessage = "The secret or the recovery codes of the admin account were not removed: {Errors}. They are removed at the next start, as long as {Variable} is set.";
     private const string AdminTwoFactorResetCompletedMessage = "Two-factor authentication was turned off for the admin account because {Variable} is set. Remove the variable: as long as it is set, this happens at every start.";
+    private const string InternationalHostConvertedMessage = "The domain {Host} is now stored as {StoredHost}, the form browsers ask for. Its links were moved with it.";
+    private const string InternationalHostMergedMessage = "The domain {Host} is now stored as {StoredHost}, the form browsers ask for. Its links were moved with it. A domain with that host existed too: its links were kept, its settings were replaced by those of the first.";
+    private const string InternationalHostNotConvertedMessage = "The domain {Host} has characters outside ASCII and no form a browser can ask for: its links are not reachable. Delete it and add it again.";
+    private const string InternationalHostLinkReplacedMessage = "The link {Slug} of the domain {StoredHost}, to {DestinationUrl}, was deleted: the domain {Host} has a link with the same slug, the one visitors reached until now, and takes that host.";
+    private const string InternationalHostConversionFailedMessage = "The domain {Host} could not be changed to {StoredHost}, the form browsers ask for, and its links are not reachable. The usual cause is a link that already has the new host and a slug of this domain: delete that link, then restart.";
+    private const int DeletedLinksBlockSize = 500;
     private const string AdminUserNotRecreatedMessage = "The default admin user was deleted and is not created again: another administrator can sign in.";
 
     private readonly AppDbContext _context;
@@ -81,6 +88,7 @@ public class DatabaseInitializer
         await _context.Database.EnsureCreatedAsync();
         await EnsureJwtKeyAsync();
         await EnsureDefaultDomainAsync();
+        await StoreInternationalHostsInAsciiFormAsync();
         await EnsureDefaultSettingsAsync();
         await EnsureAdminRoleAsync();
         await EnsureAdminUserAsync();
@@ -112,6 +120,98 @@ public class DatabaseInitializer
             IsActive = true
         });
         await _context.SaveChangesAsync();
+    }
+
+    // Until 0.4.0 a domain with characters outside ASCII worked only when stored with those characters.
+    // Requests are now looked up by the "xn--" form, the only one that can be added: the domains stored
+    // the old way are moved to it, with their links
+    private async Task StoreInternationalHostsInAsciiFormAsync()
+    {
+        var domains = await _context.Domains.ToListAsync();
+
+        // When several hosts have the same "xn--" form, the last one moved to it wins: the one 0.4.0
+        // looked requests up by goes last
+        var toConvert = domains
+            .Where(domain => !System.Text.Ascii.IsValid(domain.Host))
+            .OrderBy(domain => HostNames.TryGetStoredForm(domain.Host, out var form) && HostNames.GetDisplayForm(form) == domain.Host)
+            .ToList();
+
+        foreach (var domain in toConvert)
+        {
+            var host = domain.Host;
+
+            // A port or a scheme stay in the converted host: no request asks for it
+            if (!HostNames.TryGetStoredForm(host, out var storedHost) || !HostNames.IsValid(storedHost))
+            {
+                _logger.LogWarning(InternationalHostNotConvertedMessage, host);
+                continue;
+            }
+
+            // Both forms could be added: only the one with the characters worked, so it is the one to keep
+            var other = domains.FirstOrDefault(other => other != domain && string.Equals(other.Host, storedHost, StringComparison.OrdinalIgnoreCase));
+            var replaced = new List<Link>();
+
+            try
+            {
+                // The domain and its links together, or neither
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
+                if (other != null)
+                {
+                    // A slug used on both, as the database compares slugs, so that these are the links
+                    // it cannot hold together: the link of this domain is the one visitors reached, the
+                    // other one never answered
+                    var otherHost = other.Host;
+                    replaced = await _context.Links.AsNoTracking()
+                        .Where(link => link.Domain == otherHost && _context.Links.Any(mine => mine.Domain == host && mine.Slug == link.Slug))
+                        .ToListAsync();
+
+                    // In blocks: a command takes a limited number of values
+                    foreach (var ids in replaced.Select(link => link.Id).Chunk(DeletedLinksBlockSize))
+                    {
+                        await _context.Links.Where(link => ids.Contains(link.Id)).ExecuteDeleteAsync();
+                    }
+
+                    // Its other links stay: they already have the host this domain is given
+                    _context.Domains.Remove(other);
+                    await _context.SaveChangesAsync();
+                }
+
+                await _context.Links
+                    .Where(link => link.Domain == host)
+                    .ExecuteUpdateAsync(links => links.SetProperty(link => link.Domain, storedHost));
+                domain.Host = storedHost;
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                if (other != null)
+                {
+                    domains.Remove(other);
+                    _logger.LogInformation(InternationalHostMergedMessage, host, storedHost);
+
+                    foreach (var link in replaced)
+                    {
+                        _logger.LogWarning(InternationalHostLinkReplacedMessage, link.Slug, storedHost, link.DestinationUrl, host);
+                    }
+                }
+                else
+                {
+                    _logger.LogInformation(InternationalHostConvertedMessage, host, storedHost);
+                }
+            }
+            catch (Exception exception) when (exception is DbUpdateException or System.Data.Common.DbException)
+            {
+                // One domain that cannot be moved does not stop the application: nothing of it was changed
+                domain.Host = host;
+                _context.Entry(domain).State = EntityState.Unchanged;
+                if (other != null)
+                {
+                    _context.Entry(other).State = EntityState.Unchanged;
+                }
+
+                _logger.LogWarning(exception, InternationalHostConversionFailedMessage, host, storedHost);
+            }
+        }
     }
 
     private async Task EnsureDefaultSettingsAsync()

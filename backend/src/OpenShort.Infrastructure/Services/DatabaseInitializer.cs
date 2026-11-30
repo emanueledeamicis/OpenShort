@@ -42,7 +42,7 @@ public class DatabaseInitializer
     private const string InternationalHostConvertedMessage = "The domain {Host} is now stored as {StoredHost}, the form browsers ask for. Its links were moved with it.";
     private const string InternationalHostMergedMessage = "The domain {Host} is now stored as {StoredHost}, the form browsers ask for. Its links were moved with it. A domain with that host existed too: its links were kept, its settings were replaced by those of the first.";
     private const string InternationalHostNotConvertedMessage = "The domain {Host} has characters outside ASCII and no form a browser can ask for: its links are not reachable. Delete it and add it again.";
-    private const string InternationalHostAlreadyStoredMessage = "The domain {Host} was not changed to {StoredHost}, the form browsers ask for, because that domain exists too and both have a link with one of these slugs: {Slugs}. The links of the first are not reachable: delete or recreate the links in conflict, then restart.";
+    private const string InternationalHostLinkReplacedMessage = "The link {Slug} of the domain {StoredHost}, to {DestinationUrl}, was deleted: the domain {Host} has a link with the same slug, the one visitors reached until now, and takes that host.";
     private const string InternationalHostConversionFailedMessage = "The domain {Host} could not be changed to {StoredHost}, the form browsers ask for: its links are not reachable. It is tried again at the next start.";
     private const string AdminUserNotRecreatedMessage = "The default admin user was deleted and is not created again: another administrator can sign in.";
 
@@ -128,7 +128,14 @@ public class DatabaseInitializer
     {
         var domains = await _context.Domains.ToListAsync();
 
-        foreach (var domain in domains.Where(domain => !System.Text.Ascii.IsValid(domain.Host)).ToList())
+        // When several hosts have the same "xn--" form, the last one moved to it wins: the one 0.4.0
+        // looked requests up by goes last
+        var toConvert = domains
+            .Where(domain => !System.Text.Ascii.IsValid(domain.Host))
+            .OrderBy(domain => HostNames.TryGetStoredForm(domain.Host, out var form) && HostNames.GetDisplayForm(form) == domain.Host)
+            .ToList();
+
+        foreach (var domain in toConvert)
         {
             var host = domain.Host;
 
@@ -141,28 +148,24 @@ public class DatabaseInitializer
 
             // Both forms could be added: only the one with the characters worked, so it is the one to keep
             var other = domains.FirstOrDefault(other => other != domain && string.Equals(other.Host, storedHost, StringComparison.OrdinalIgnoreCase));
+            var replaced = new List<Link>();
 
             try
             {
-                if (other != null)
-                {
-                    var slugs = await _context.Links.Where(link => link.Domain == host).Select(link => link.Slug).ToListAsync();
-                    var otherSlugs = await _context.Links.Where(link => link.Domain == other.Host).Select(link => link.Slug).ToListAsync();
-                    var inConflict = slugs.Intersect(otherSlugs, StringComparer.OrdinalIgnoreCase).Order().ToList();
-
-                    if (inConflict.Count > 0)
-                    {
-                        _logger.LogWarning(InternationalHostAlreadyStoredMessage, host, storedHost, string.Join(", ", inConflict));
-                        continue;
-                    }
-                }
-
                 // The domain and its links together, or neither
                 await using var transaction = await _context.Database.BeginTransactionAsync();
 
                 if (other != null)
                 {
-                    // Its links stay: they already have the host this domain is given
+                    // A slug used on both: the link of this domain is the one visitors reached, the
+                    // other one never answered
+                    var slugs = await _context.Links.Where(link => link.Domain == host).Select(link => link.Slug).ToListAsync();
+                    var otherLinks = await _context.Links.AsNoTracking().Where(link => link.Domain == other.Host).ToListAsync();
+                    replaced = otherLinks.Where(link => slugs.Contains(link.Slug, StringComparer.OrdinalIgnoreCase)).ToList();
+                    var replacedIds = replaced.Select(link => link.Id).ToList();
+                    await _context.Links.Where(link => replacedIds.Contains(link.Id)).ExecuteDeleteAsync();
+
+                    // Its other links stay: they already have the host this domain is given
                     _context.Domains.Remove(other);
                     await _context.SaveChangesAsync();
                 }
@@ -178,6 +181,11 @@ public class DatabaseInitializer
                 {
                     domains.Remove(other);
                     _logger.LogInformation(InternationalHostMergedMessage, host, storedHost);
+
+                    foreach (var link in replaced)
+                    {
+                        _logger.LogWarning(InternationalHostLinkReplacedMessage, link.Slug, storedHost, link.DestinationUrl, host);
+                    }
                 }
                 else
                 {

@@ -710,9 +710,9 @@ public class DatabaseInitializerTests
     }
 
     [Test]
-    public async Task Initialize_ShouldLeaveAnInternationalHostAndWarn_WhenItsAsciiFormIsADomainWithTheSameSlug()
+    public async Task Initialize_ShouldKeepTheLinkOfTheInternationalHost_WhenItsAsciiFormIsADomainWithTheSameSlug()
     {
-        // Arrange
+        // Arrange: in 0.4.0 the short link "two" went to the destination of the first domain
         await StartAsync(resetPassword: null);
         await AddDomainAsync("münchen.example", "one", "two");
         await AddDomainAsync("xn--mnchen-3ya.example", "TWO", "three");
@@ -722,26 +722,29 @@ public class DatabaseInitializerTests
         await StartAsync(resetPassword: null);
 
         // Assert
-        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "münchen.example", "xn--mnchen-3ya.example");
-        (await GetLinksAsync()).Should().BeEquivalentTo("münchen.example/one", "münchen.example/two", "xn--mnchen-3ya.example/TWO", "xn--mnchen-3ya.example/three");
+        (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example");
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one", "xn--mnchen-3ya.example/two", "xn--mnchen-3ya.example/three");
+        (await GetDestinationAsync("xn--mnchen-3ya.example", "two")).Should().Be("https://example.com/münchen.example/two");
         _loggerProvider.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning)
-            .Which.Message.Should().Contain("münchen.example").And.Contain("xn--mnchen-3ya.example").And.Contain(": two.");
+            .Which.Message.Should().Contain("TWO").And.Contain("https://example.com/xn--mnchen-3ya.example/TWO");
     }
 
     [Test]
     public async Task Initialize_ShouldStoreOneDomain_WhenTwoInternationalHostsHaveTheSameAsciiForm()
     {
-        // Arrange: the same name, with the accent in the letter and as a separate character
+        // Arrange: the same name, with the accent as a separate character and in the letter. 0.4.0
+        // looked requests up by the second
         await StartAsync(resetPassword: null);
-        await AddDomainAsync("münchen.example", "one");
-        await AddDomainAsync("mu\u0308nchen.example", "two");
+        await AddDomainAsync("mu\u0308nchen.example", "one", "two");
+        await AddDomainAsync("münchen.example", "two", "three");
 
         // Act
         await StartAsync(resetPassword: null);
 
         // Assert
         (await GetHostsAsync()).Should().BeEquivalentTo("localhost", "xn--mnchen-3ya.example");
-        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one", "xn--mnchen-3ya.example/two");
+        (await GetLinksAsync()).Should().BeEquivalentTo("xn--mnchen-3ya.example/one", "xn--mnchen-3ya.example/two", "xn--mnchen-3ya.example/three");
+        (await GetDestinationAsync("xn--mnchen-3ya.example", "two")).Should().Be("https://example.com/münchen.example/two");
     }
 
     [Test]
@@ -811,6 +814,9 @@ public class DatabaseInitializerTests
         return true;
     });
 
+    private Task<string> GetDestinationAsync(string host, string slug) => WithScopeAsync(services =>
+        services.GetRequiredService<AppDbContext>().Links.Where(link => link.Domain == host && link.Slug == slug).Select(link => link.DestinationUrl).SingleAsync());
+
     private Task<string?> GetNotFoundUrlAsync(string host) => WithScopeAsync(services =>
         services.GetRequiredService<AppDbContext>().Domains.Where(domain => domain.Host == host).Select(domain => domain.NotFoundRedirectUrl).SingleAsync());
 
@@ -823,7 +829,7 @@ public class DatabaseInitializerTests
             NotFoundBehavior = notFoundUrl == null ? DomainNotFoundBehavior.OpenShortPage : DomainNotFoundBehavior.RedirectToCustomUrl,
             NotFoundRedirectUrl = notFoundUrl
         });
-        context.Links.AddRange(slugs.Select(slug => new Link { Slug = slug, Domain = host, DestinationUrl = "https://example.com/" + slug }));
+        context.Links.AddRange(slugs.Select(slug => new Link { Slug = slug, Domain = host, DestinationUrl = $"https://example.com/{host}/{slug}" }));
         await context.SaveChangesAsync();
         return true;
     });

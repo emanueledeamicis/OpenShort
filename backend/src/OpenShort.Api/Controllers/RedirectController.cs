@@ -70,7 +70,7 @@ public class RedirectController : ControllerBase
                 return Redirect(location);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!OpenShort.Infrastructure.Data.DatabaseBusyException.IsCauseOf(ex))
         {
             _logger.LogError(ex, "Unexpected error during redirection for slug {Slug}", slug);
             // We return a simple Problem detail, but usually for redirects we might just want a 500 error page.

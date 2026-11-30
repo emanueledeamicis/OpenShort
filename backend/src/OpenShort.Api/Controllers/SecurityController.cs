@@ -115,7 +115,7 @@ public class SecurityController : ControllerBase
             _logger.LogInformation("Password changed successfully for user {UserId}", userId);
             return Ok(new { message = PasswordChangedSuccessMessage });
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!OpenShort.Infrastructure.Data.DatabaseBusyException.IsCauseOf(ex))
         {
             _logger.LogError(ex, "Unexpected error during password change for user {UserId}", userId);
             return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: UnexpectedPasswordChangeErrorMessage);

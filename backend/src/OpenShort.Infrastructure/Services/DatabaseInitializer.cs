@@ -40,8 +40,10 @@ public class DatabaseInitializer
     private const string AdminTwoFactorResetCleanupFailedMessage = "The secret or the recovery codes of the admin account were not removed: {Errors}. They are removed at the next start, as long as {Variable} is set.";
     private const string AdminTwoFactorResetCompletedMessage = "Two-factor authentication was turned off for the admin account because {Variable} is set. Remove the variable: as long as it is set, this happens at every start.";
     private const string InternationalHostConvertedMessage = "The domain {Host} is now stored as {StoredHost}, the form browsers ask for. Its links were moved with it.";
-    private const string InternationalHostNotConvertedMessage = "The domain {Host} has characters outside ASCII and cannot be written in the xn-- form: its links are not reachable. Delete it and add it again.";
-    private const string InternationalHostAlreadyStoredMessage = "The domain {Host} was not changed to {StoredHost}, the form browsers ask for, because that domain exists too. The links of the first are not reachable: create them again on the second, then delete the first.";
+    private const string InternationalHostMergedMessage = "The domain {Host} is now stored as {StoredHost}, the form browsers ask for. Its links were moved with it. A domain with that host existed too: its links were kept, its settings were replaced by those of the first.";
+    private const string InternationalHostNotConvertedMessage = "The domain {Host} has characters outside ASCII and no form a browser can ask for: its links are not reachable. Delete it and add it again.";
+    private const string InternationalHostAlreadyStoredMessage = "The domain {Host} was not changed to {StoredHost}, the form browsers ask for, because that domain exists too and both have a link with one of these slugs: {Slugs}. The links of the first are not reachable: delete or recreate the links in conflict, then restart.";
+    private const string InternationalHostConversionFailedMessage = "The domain {Host} could not be changed to {StoredHost}, the form browsers ask for: its links are not reachable. It is tried again at the next start.";
     private const string AdminUserNotRecreatedMessage = "The default admin user was deleted and is not created again: another administrator can sign in.";
 
     private readonly AppDbContext _context;
@@ -130,28 +132,70 @@ public class DatabaseInitializer
         {
             var host = domain.Host;
 
-            if (!HostNames.TryGetStoredForm(host, out var storedHost))
+            // A port or a scheme stay in the converted host: no request asks for it
+            if (!HostNames.TryGetStoredForm(host, out var storedHost) || !HostNames.IsValid(storedHost))
             {
                 _logger.LogWarning(InternationalHostNotConvertedMessage, host);
                 continue;
             }
 
-            if (domains.Any(other => string.Equals(other.Host, storedHost, StringComparison.OrdinalIgnoreCase)))
+            // Both forms could be added: only the one with the characters worked, so it is the one to keep
+            var other = domains.FirstOrDefault(other => other != domain && string.Equals(other.Host, storedHost, StringComparison.OrdinalIgnoreCase));
+
+            try
             {
-                _logger.LogWarning(InternationalHostAlreadyStoredMessage, host, storedHost);
-                continue;
+                if (other != null)
+                {
+                    var slugs = await _context.Links.Where(link => link.Domain == host).Select(link => link.Slug).ToListAsync();
+                    var otherSlugs = await _context.Links.Where(link => link.Domain == other.Host).Select(link => link.Slug).ToListAsync();
+                    var inConflict = slugs.Intersect(otherSlugs, StringComparer.OrdinalIgnoreCase).Order().ToList();
+
+                    if (inConflict.Count > 0)
+                    {
+                        _logger.LogWarning(InternationalHostAlreadyStoredMessage, host, storedHost, string.Join(", ", inConflict));
+                        continue;
+                    }
+                }
+
+                // The domain and its links together, or neither
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
+                if (other != null)
+                {
+                    // Its links stay: they already have the host this domain is given
+                    _context.Domains.Remove(other);
+                    await _context.SaveChangesAsync();
+                }
+
+                await _context.Links
+                    .Where(link => link.Domain == host)
+                    .ExecuteUpdateAsync(links => links.SetProperty(link => link.Domain, storedHost));
+                domain.Host = storedHost;
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                if (other != null)
+                {
+                    domains.Remove(other);
+                    _logger.LogInformation(InternationalHostMergedMessage, host, storedHost);
+                }
+                else
+                {
+                    _logger.LogInformation(InternationalHostConvertedMessage, host, storedHost);
+                }
             }
+            catch (Exception exception) when (exception is DbUpdateException or System.Data.Common.DbException)
+            {
+                // One domain that cannot be moved does not stop the application: nothing of it was changed
+                domain.Host = host;
+                _context.Entry(domain).State = EntityState.Unchanged;
+                if (other != null)
+                {
+                    _context.Entry(other).State = EntityState.Unchanged;
+                }
 
-            // The domain and its links together, or neither
-            await using var transaction = await _context.Database.BeginTransactionAsync();
-            await _context.Links
-                .Where(link => link.Domain == host)
-                .ExecuteUpdateAsync(links => links.SetProperty(link => link.Domain, storedHost));
-            domain.Host = storedHost;
-            await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
-
-            _logger.LogInformation(InternationalHostConvertedMessage, host, storedHost);
+                _logger.LogWarning(exception, InternationalHostConversionFailedMessage, host, storedHost);
+            }
         }
     }
 

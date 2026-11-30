@@ -58,6 +58,8 @@ public class RedirectControllerTests
     [TestCase("münchen.example", "xn--mnchen-3ya.example")]
     [TestCase("MÜNCHEN.example", "xn--mnchen-3ya.example")]
     [TestCase("127.0.0.1:18280", "127.0.0.1")]
+    // Not a name in the "xn--" form: reading Request.Host fails for it
+    [TestCase("xn--zzzz--.example", "xn--zzzz--.example")]
     public async Task RedirectToUrl_ShouldLookTheLinkUp_ByTheHostAsItIsStored(string asked, string stored)
     {
         // Arrange

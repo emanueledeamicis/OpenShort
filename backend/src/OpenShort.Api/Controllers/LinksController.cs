@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OpenShort.Api.Validation;
+using OpenShort.Core;
 using OpenShort.Core.Entities;
 using OpenShort.Core.Interfaces;
 using System.ComponentModel.DataAnnotations;
@@ -71,7 +72,8 @@ public class LinksController : ControllerBase
              return Problem(statusCode: StatusCodes.Status400BadRequest, detail: DomainRequiredMessage);
         }
 
-        var targetDomainHost = dto.Domain.Trim().ToLowerInvariant();
+        // As hosts are stored: a domain written with its own characters is the one in the "xn--" form
+        HostNames.TryGetStoredForm(dto.Domain.Trim(), out var targetDomainHost);
 
         var authorizedDomain = await _domainService.GetByHostAsync(targetDomainHost);
 

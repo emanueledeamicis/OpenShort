@@ -73,6 +73,21 @@ public class AuthControllerTests
     }
 
     [Test]
+    public async Task Login_ShouldLetTheErrorThrough_WhenTheDatabaseIsBusy()
+    {
+        // Arrange
+        _userManagerMock
+            .Setup(manager => manager.FindByEmailAsync("admin"))
+            .ThrowsAsync(new OpenShort.Infrastructure.Data.DatabaseBusyException());
+
+        // Act
+        var login = () => _controller.Login(new LoginRequest { Identifier = "admin", Password = "StrongPass123!" });
+
+        // Assert: the handler of the application answers 503, the controller does not turn it into a 500
+        await login.Should().ThrowAsync<OpenShort.Infrastructure.Data.DatabaseBusyException>();
+    }
+
+    [Test]
     public async Task SetupAdmin_ShouldSetPassword_ClearFlag_AndReturnToken()
     {
         var adminUser = new AppUser

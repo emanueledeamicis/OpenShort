@@ -79,7 +79,7 @@ public class UsersController : ControllerBase
             }
             return ValidationProblem();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!OpenShort.Infrastructure.Data.DatabaseBusyException.IsCauseOf(ex))
         {
             _logger.LogError(ex, "Error creating user {Email}", request.Email);
             return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: UnexpectedUserCreateErrorMessage);
@@ -120,7 +120,7 @@ public class UsersController : ControllerBase
             }
             return ValidationProblem();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!OpenShort.Infrastructure.Data.DatabaseBusyException.IsCauseOf(ex))
         {
             _logger.LogError(ex, "Error deleting user {UserId}", id);
             return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: UnexpectedUserDeleteErrorMessage);
@@ -182,7 +182,7 @@ public class UsersController : ControllerBase
                 string.Join(", ", errors.Select(error => error.Description)));
             return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: UnexpectedTwoFactorDisableErrorMessage);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!OpenShort.Infrastructure.Data.DatabaseBusyException.IsCauseOf(ex))
         {
             _logger.LogError(ex, "Error turning off two-factor authentication for user {UserId}", id);
             return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: UnexpectedTwoFactorDisableErrorMessage);

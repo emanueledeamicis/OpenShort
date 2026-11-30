@@ -170,6 +170,7 @@ builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = OpenShort.Api.Validation.ValidationProblemResponse.Build);
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<OpenShort.Api.DatabaseBusyExceptionHandler>();
 
 
 builder.Services.AddEndpointsApiExplorer();

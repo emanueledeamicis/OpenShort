@@ -167,7 +167,7 @@ public class LinksController : ControllerBase
             _logger.LogError(ex, "Concurrency error while updating link {LinkId}", id);
             return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: LinkUpdateConcurrencyMessage);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!OpenShort.Infrastructure.Data.DatabaseBusyException.IsCauseOf(ex))
         {
             _logger.LogError(ex, "Unexpected error while updating link {LinkId}", id);
             return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: UnexpectedLinkUpdateErrorMessage);

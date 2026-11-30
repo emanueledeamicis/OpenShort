@@ -143,7 +143,7 @@ public class AuthController : ControllerBase
             // The client went away while the attempt was waiting for its turn
             return StatusCode(StatusCodes.Status499ClientClosedRequest);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!OpenShort.Infrastructure.Data.DatabaseBusyException.IsCauseOf(ex))
         {
             _logger.LogError(ex, "Unexpected error during login for {Identifier}", request.Identifier);
             return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: UnexpectedLoginErrorMessage);
@@ -215,7 +215,7 @@ public class AuthController : ControllerBase
                 UserName = adminUser.UserName!
             });
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!OpenShort.Infrastructure.Data.DatabaseBusyException.IsCauseOf(ex))
         {
             _logger.LogError(ex, "Unexpected error during initial admin setup.");
             return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: UnexpectedAdminSetupErrorMessage);

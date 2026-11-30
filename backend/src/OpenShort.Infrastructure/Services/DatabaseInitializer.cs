@@ -43,7 +43,8 @@ public class DatabaseInitializer
     private const string InternationalHostMergedMessage = "The domain {Host} is now stored as {StoredHost}, the form browsers ask for. Its links were moved with it. A domain with that host existed too: its links were kept, its settings were replaced by those of the first.";
     private const string InternationalHostNotConvertedMessage = "The domain {Host} has characters outside ASCII and no form a browser can ask for: its links are not reachable. Delete it and add it again.";
     private const string InternationalHostLinkReplacedMessage = "The link {Slug} of the domain {StoredHost}, to {DestinationUrl}, was deleted: the domain {Host} has a link with the same slug, the one visitors reached until now, and takes that host.";
-    private const string InternationalHostConversionFailedMessage = "The domain {Host} could not be changed to {StoredHost}, the form browsers ask for: its links are not reachable. It is tried again at the next start.";
+    private const string InternationalHostConversionFailedMessage = "The domain {Host} could not be changed to {StoredHost}, the form browsers ask for, and its links are not reachable. The usual cause is a link that already has the new host and a slug of this domain: delete that link, then restart.";
+    private const int DeletedLinksBlockSize = 500;
     private const string AdminUserNotRecreatedMessage = "The default admin user was deleted and is not created again: another administrator can sign in.";
 
     private readonly AppDbContext _context;
@@ -157,13 +158,19 @@ public class DatabaseInitializer
 
                 if (other != null)
                 {
-                    // A slug used on both: the link of this domain is the one visitors reached, the
+                    // A slug used on both, as the database compares slugs, so that these are the links
+                    // it cannot hold together: the link of this domain is the one visitors reached, the
                     // other one never answered
-                    var slugs = await _context.Links.Where(link => link.Domain == host).Select(link => link.Slug).ToListAsync();
-                    var otherLinks = await _context.Links.AsNoTracking().Where(link => link.Domain == other.Host).ToListAsync();
-                    replaced = otherLinks.Where(link => slugs.Contains(link.Slug, StringComparer.OrdinalIgnoreCase)).ToList();
-                    var replacedIds = replaced.Select(link => link.Id).ToList();
-                    await _context.Links.Where(link => replacedIds.Contains(link.Id)).ExecuteDeleteAsync();
+                    var otherHost = other.Host;
+                    replaced = await _context.Links.AsNoTracking()
+                        .Where(link => link.Domain == otherHost && _context.Links.Any(mine => mine.Domain == host && mine.Slug == link.Slug))
+                        .ToListAsync();
+
+                    // In blocks: a command takes a limited number of values
+                    foreach (var ids in replaced.Select(link => link.Id).Chunk(DeletedLinksBlockSize))
+                    {
+                        await _context.Links.Where(link => ids.Contains(link.Id)).ExecuteDeleteAsync();
+                    }
 
                     // Its other links stay: they already have the host this domain is given
                     _context.Domains.Remove(other);

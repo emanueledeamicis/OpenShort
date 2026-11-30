@@ -5,13 +5,13 @@ using OpenShort.Infrastructure.Data;
 namespace OpenShort.Api;
 
 /// <summary>
-/// Answers 503 when a request failed because the database was busy: nothing was changed and the
-/// client can try again, which a 500 does not say.
+/// Answers 503 when a request failed because the database was busy: the client can try again,
+/// which a 500 does not say.
 /// </summary>
 public sealed class DatabaseBusyExceptionHandler : IExceptionHandler
 {
     public const int RetryAfterSeconds = 5;
-    public const string DatabaseBusyMessage = "The database is busy. Nothing was changed: try again in a few seconds.";
+    public const string DatabaseBusyMessage = "The database is busy: try again in a few seconds.";
 
     private readonly IProblemDetailsService _problemDetails;
     private readonly ILogger<DatabaseBusyExceptionHandler> _logger;
@@ -34,11 +34,14 @@ public sealed class DatabaseBusyExceptionHandler : IExceptionHandler
         httpContext.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         httpContext.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        return await _problemDetails.TryWriteAsync(new ProblemDetailsContext
+        // Not written for a client that does not accept JSON: the status and the header say it all the same
+        await _problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
             ProblemDetails = new ProblemDetails { Status = StatusCodes.Status503ServiceUnavailable, Detail = DatabaseBusyMessage }
         });
+
+        return true;
     }
 }

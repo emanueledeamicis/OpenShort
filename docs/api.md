@@ -68,7 +68,7 @@ It does **not** document the endpoints that accept the dashboard login only:
 - `404 Not Found` when a resource does not exist
 - `409 Conflict` when the request conflicts with existing data
 - `500 Internal Server Error` for unexpected server-side failures
-- `503 Service Unavailable` when the database was busy with other writes for too long. Nothing was changed: send the request again after the seconds in the `Retry-After` header
+- `503 Service Unavailable` when the database was busy with other writes for too long: send the request again after the seconds in the `Retry-After` header. A request on links or domains changed nothing
 
 Errors are returned as RFC 7807 problem details. The reason is in the `detail` field. When a field of the request body is missing, too long or cannot be read, `errors` also lists the messages field by field.
 
@@ -408,9 +408,11 @@ Each of these is the `detail` field of a problem details response.
 
 ```json
 {
-  "detail": "The database is busy. Nothing was changed: try again in a few seconds."
+  "detail": "The database is busy: try again in a few seconds."
 }
 ```
+
+A request on links or domains that gets this answer changed nothing, and can be sent again as it is.
 
 ## Notes
 

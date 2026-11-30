@@ -12,6 +12,7 @@ public class ClickTrackingBackgroundService : BackgroundService
 {
     private const string ServiceStartingMessage = "ClickTrackingBackgroundService is starting.";
     private const string ClickProcessingErrorMessage = "Error occurred while processing click event for {Domain}/{Slug}";
+    private const string ClickNotCountedMessage = "The click on {Domain}/{Slug} was not counted because the database was busy";
     private const string ServiceCancelledMessage = "ClickTrackingBackgroundService processing was cancelled.";
     private const string ServiceCriticalErrorMessage = "A critical error occurred in ClickTrackingBackgroundService.";
     private const string ServiceStoppingMessage = "ClickTrackingBackgroundService is stopping.";
@@ -53,6 +54,10 @@ public class ClickTrackingBackgroundService : BackgroundService
                         link.LastAccessedAt = clickEvent.Timestamp;
                         await dbContext.SaveChangesAsync(stoppingToken);
                     }
+                }
+                catch (Exception ex) when (DatabaseBusyException.IsCauseOf(ex))
+                {
+                    _logger.LogWarning(ClickNotCountedMessage, clickEvent.Domain, clickEvent.Slug);
                 }
                 catch (Exception ex)
                 {

@@ -28,6 +28,7 @@ public class DatabaseBusyOverHttpTests
     private const int SqliteBusy = 5;
     private const int SqliteLocked = 6;
     private const int SqliteConstraint = 19;
+    private const string StoredHost = "example.com";
 
     private Mock<ILinkService> _linkServiceMock = null!;
     private Mock<IDomainService> _domainServiceMock = null!;
@@ -75,13 +76,12 @@ public class DatabaseBusyOverHttpTests
     }
 
     // What SQLite answers when a write waited too long for another one, as Entity Framework reports it
-    [TestCase(SqliteBusy)]
-    [TestCase(SqliteLocked)]
-    public async Task CreateDomain_ShouldAnswer503_WhenSqliteIsBusy(int sqliteErrorCode)
+    [Test]
+    public async Task CreateDomain_ShouldAnswer503_WhenSqliteIsBusy()
     {
         // Arrange
         _domainServiceMock.Setup(service => service.CreateAsync(It.IsAny<Domain>()))
-            .ThrowsAsync(new DbUpdateException("An error occurred while saving the entity changes.", new SqliteException("database is locked", sqliteErrorCode)));
+            .ThrowsAsync(new DbUpdateException("An error occurred while saving the entity changes.", new SqliteException("database is locked", SqliteBusy)));
 
         // Act
         var response = await _client.PostAsJsonAsync("/api/domains", new { host = "example.com" });
@@ -132,11 +132,44 @@ public class DatabaseBusyOverHttpTests
     }
 
     [Test]
-    public async Task CreateDomain_ShouldStillAnswer500_WhenTheErrorIsAnotherOne()
+    public async Task Redirect_ShouldAnswer503_WhenTheDatabaseIsBusy_ThoughTheControllerCatchesOtherErrors()
+    {
+        // Arrange
+        _linkServiceMock.Setup(service => service.ResolveAndTrackRedirectAsync(StoredHost, "go")).ThrowsAsync(new DatabaseBusyException());
+
+        // Act
+        var response = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "/go") { Headers = { Host = StoredHost } });
+
+        // Assert
+        await ShouldSayTheDatabaseIsBusyAsync(response);
+    }
+
+    [Test]
+    public async Task CreateDomain_ShouldAnswer503WithoutBody_WhenTheClientDoesNotAcceptJson()
+    {
+        // Arrange
+        _domainServiceMock.Setup(service => service.CreateAsync(It.IsAny<Domain>())).ThrowsAsync(new DatabaseBusyException());
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/domains") { Content = JsonContent.Create(new { host = "example.com" }) };
+        request.Headers.Accept.ParseAdd("text/plain");
+
+        // Act
+        var response = await _client.SendAsync(request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(DatabaseBusyExceptionHandler.RetryAfterSeconds));
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
+        _loggerProvider.Entries.Where(entry => entry.Level >= LogLevel.Warning).Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
+    }
+
+    // SQLITE_LOCKED is a conflict inside one connection: trying again would not solve it
+    [TestCase(SqliteLocked, "database table is locked")]
+    [TestCase(SqliteConstraint, "constraint failed")]
+    public async Task CreateDomain_ShouldStillAnswer500_WhenTheErrorIsAnotherOne(int sqliteErrorCode, string message)
     {
         // Arrange
         _domainServiceMock.Setup(service => service.CreateAsync(It.IsAny<Domain>()))
-            .ThrowsAsync(new DbUpdateException("An error occurred while saving the entity changes.", new SqliteException("constraint failed", SqliteConstraint)));
+            .ThrowsAsync(new DbUpdateException("An error occurred while saving the entity changes.", new SqliteException(message, sqliteErrorCode)));
 
         // Act
         var response = await _client.PostAsJsonAsync("/api/domains", new { host = "example.com" });

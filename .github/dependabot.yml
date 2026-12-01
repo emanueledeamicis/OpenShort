@@ -1,0 +1,98 @@
+# Pull requests that keep the dependencies up to date, once a week. The alerts on vulnerable versions
+# come anyway, with their own pull requests, whatever is written here.
+#
+# Major versions of the frameworks are left out: each one comes with its own migration (ng update for
+# Angular, a new target framework for .NET) and is a ticket of its own, not a pull request to merge.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      angular:
+        patterns:
+          - "@angular/*"
+          # Its version follows the one of Angular
+          - typescript
+      primeng:
+        patterns:
+          - primeng
+          - "@primeng/*"
+          - "@primeuix/*"
+      others:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "@angular/*"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: primeng
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@primeng/*"
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+    groups:
+      e2e:
+        patterns:
+          - "*"
+
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dotnet:
+        patterns:
+          - Microsoft.AspNetCore.*
+          - Microsoft.EntityFrameworkCore.*
+          - Microsoft.Extensions.*
+          - MySql.EntityFrameworkCore
+      tests:
+        patterns:
+          - Microsoft.NET.Test.Sdk
+          - NUnit*
+          - Moq
+          - FluentAssertions
+          - coverlet.collector
+      others:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Their major version is the one of .NET
+      - dependency-name: Microsoft.AspNetCore.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Microsoft.EntityFrameworkCore.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Microsoft.Extensions.*
+        update-types:
+          - version-update:semver-major
+      - dependency-name: MySql.EntityFrameworkCore
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"

@@ -210,7 +210,7 @@ public class SqliteWriteQueueTests
 
         // Assert
         var levels = logger.Invocations.Where(invocation => invocation.Method.Name == nameof(ILogger.Log))
-            .Select(invocation => (Level: (LogLevel)invocation.Arguments[0], HasException: invocation.Arguments[3] != null))
+            .Select(invocation => (Level: (LogLevel)invocation.Arguments[0]!, HasException: invocation.Arguments[3] != null))
             .Where(entry => entry.Level >= LogLevel.Warning);
         levels.Should().ContainSingle().Which.Should().Be((LogLevel.Warning, false));
     }

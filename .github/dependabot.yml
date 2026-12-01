@@ -44,6 +44,14 @@ updates:
       - dependency-name: tailwindcss
         update-types:
           - version-update:semver-major
+      # From version 8 its license is no longer MIT
+      - dependency-name: primeicons
+        update-types:
+          - version-update:semver-major
+      # Its major version is the one @angular/build accepts: vitest 5 comes with Angular 22.3
+      - dependency-name: vitest
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: npm
     directory: /e2e
@@ -71,6 +79,11 @@ updates:
           - Microsoft.EntityFrameworkCore.*
           - Microsoft.Extensions.*
           - MySql.EntityFrameworkCore
+      # They must all be on the same version
+      identitymodel:
+        patterns:
+          - System.IdentityModel.Tokens.Jwt
+          - Microsoft.IdentityModel.*
       tests:
         patterns:
           - Microsoft.NET.Test.Sdk
@@ -83,6 +96,13 @@ updates:
           - minor
           - patch
       others:
+        # The test packages have a group of their own, and their majors come alone
+        exclude-patterns:
+          - Microsoft.NET.Test.Sdk
+          - NUnit*
+          - Moq
+          - FluentAssertions
+          - coverlet.collector
         update-types:
           - minor
           - patch

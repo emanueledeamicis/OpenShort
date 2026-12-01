@@ -55,6 +55,7 @@
           },
           "configurations": {
             "production": {
+              "outputHashing": "media",
               "budgets": [
                 {
                   "type": "initial",

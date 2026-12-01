@@ -1,5 +1,6 @@
 # Pull requests that keep the dependencies up to date, once a week. The alerts on vulnerable versions
-# come anyway, with their own pull requests, whatever is written here.
+# come anyway; their pull requests follow the rules below too, so a fix that only exists in an ignored
+# major version has to be taken by hand.
 #
 # Major versions of the frameworks are left out: each one comes with its own migration (ng update for
 # Angular, a new target framework for .NET) and is a ticket of its own, not a pull request to merge.
@@ -22,7 +23,14 @@ updates:
           - primeng
           - "@primeng/*"
           - primeicons
+      # Without the patterns of the groups above, which would come in two pull requests otherwise
       others:
+        exclude-patterns:
+          - "@angular/*"
+          - typescript
+          - primeng
+          - "@primeng/*"
+          - primeicons
         update-types:
           - minor
           - patch
@@ -79,9 +87,7 @@ updates:
           - Microsoft.EntityFrameworkCore.*
           - Microsoft.Extensions.*
           - MySql.EntityFrameworkCore
-      # They must all be on the same version
-      identitymodel:
-        patterns:
+          # They move with JwtBearer, which brings them: they must all be on the same version
           - System.IdentityModel.Tokens.Jwt
           - Microsoft.IdentityModel.*
       tests:
@@ -95,9 +101,16 @@ updates:
         update-types:
           - minor
           - patch
+      # Without the patterns of the groups above, which would come in two pull requests otherwise.
+      # The majors of the test packages come alone
       others:
-        # The test packages have a group of their own, and their majors come alone
         exclude-patterns:
+          - Microsoft.AspNetCore.*
+          - Microsoft.EntityFrameworkCore.*
+          - Microsoft.Extensions.*
+          - MySql.EntityFrameworkCore
+          - System.IdentityModel.Tokens.Jwt
+          - Microsoft.IdentityModel.*
           - Microsoft.NET.Test.Sdk
           - NUnit*
           - Moq
@@ -118,6 +131,13 @@ updates:
         update-types:
           - version-update:semver-major
       - dependency-name: MySql.EntityFrameworkCore
+        update-types:
+          - version-update:semver-major
+      # Their major version is the one JwtBearer is built on
+      - dependency-name: System.IdentityModel.Tokens.Jwt
+        update-types:
+          - version-update:semver-major
+      - dependency-name: Microsoft.IdentityModel.*
         update-types:
           - version-update:semver-major
       # Swashbuckle 10 comes with Microsoft.OpenApi 2, whose types Program.cs would have to change to

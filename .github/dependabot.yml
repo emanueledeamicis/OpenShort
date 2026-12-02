@@ -22,7 +22,6 @@ updates:
         patterns:
           - primeng
           - "@primeng/*"
-          - primeicons
       # Without the patterns of the groups above, which would come in two pull requests otherwise
       others:
         exclude-patterns:
@@ -30,7 +29,6 @@ updates:
           - typescript
           - primeng
           - "@primeng/*"
-          - primeicons
         update-types:
           - minor
           - patch
@@ -50,10 +48,6 @@ updates:
           - version-update:semver-major
       # Tailwind 4 needs its own migration: other plugin, other directives in the styles
       - dependency-name: tailwindcss
-        update-types:
-          - version-update:semver-major
-      # From version 8 its license is no longer MIT
-      - dependency-name: primeicons
         update-types:
           - version-update:semver-major
       # Its major version is the one @angular/build accepts: vitest 5 comes with Angular 22.3

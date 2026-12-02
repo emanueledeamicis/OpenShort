@@ -4,7 +4,7 @@
             <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-0">Users</h1>
             <p class="text-surface-600 dark:text-surface-400 mt-1">Manage the accounts that can sign in to the dashboard.</p>
         </div>
-        <p-button label="New User" icon="pi pi-user-plus" (onClick)="openCreateDialog()"></p-button>
+        <p-button label="New User" icon="ti ti-user-plus" (onClick)="openCreateDialog()"></p-button>
     </div>
 
     <p-message *ngIf="pageErrorMessage" severity="error" [text]="pageErrorMessage" styleClass="mb-4"></p-message>
@@ -46,11 +46,11 @@
                     <td class="text-surface-600 dark:text-surface-400">{{ user.twoFactorEnabled ? 'On' : 'Off' }}</td>
                     <td>
                         <div class="flex gap-2">
-                            <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [outlined]="true"
+                            <p-button icon="ti ti-trash" severity="danger" [rounded]="true" [outlined]="true"
                                 size="small" [disabled]="isCurrentUser(user)"
-                                [pTooltip]="isCurrentUser(user) ? 'You cannot delete your current account.' : 'Delete'"
+                                [pTooltip]="isCurrentUser(user) ? 'You cannot delete your current account.' : 'Delete'" ariaLabel="Delete"
                                 (onClick)="openDeleteConfirm(user)"></p-button>
-                            <p-button *ngIf="user.twoFactorEnabled && !isCurrentUser(user)" icon="pi pi-lock-open"
+                            <p-button *ngIf="user.twoFactorEnabled && !isCurrentUser(user)" icon="ti ti-lock-open"
                                 severity="secondary" [rounded]="true" [outlined]="true" size="small"
                                 pTooltip="Turn off two-factor authentication"
                                 ariaLabel="Turn off two-factor authentication"
@@ -113,7 +113,7 @@
 <p-dialog header="Delete User" [(visible)]="showDeleteConfirm" [modal]="true" [style]="{ width: '420px' }"
     [draggable]="false" [resizable]="false">
     <div class="flex items-start gap-3">
-        <i class="pi pi-exclamation-triangle text-4xl text-red-500 mt-1"></i>
+        <i class="ti ti-alert-triangle text-4xl text-red-500 mt-1" aria-hidden="true"></i>
         <div class="min-w-0">
             <p class="font-bold text-lg mb-2">Delete user</p>
             <p class="text-surface-600 dark:text-surface-400">
@@ -136,7 +136,7 @@
 <p-dialog header="Turn Off Two-Factor Authentication" [(visible)]="showTwoFactorConfirm" [modal]="true"
     [style]="{ width: '460px' }" [draggable]="false" [resizable]="false">
     <div class="flex items-start gap-3">
-        <i class="pi pi-exclamation-triangle text-4xl text-yellow-500 mt-1"></i>
+        <i class="ti ti-alert-triangle text-4xl text-yellow-500 mt-1" aria-hidden="true"></i>
         <div class="min-w-0">
             <p class="text-surface-600 dark:text-surface-400">
                 <strong class="break-all">{{ selectedUser?.email || selectedUser?.userName }}</strong> will sign in with the password

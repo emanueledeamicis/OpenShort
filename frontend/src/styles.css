@@ -1,8 +1,28 @@
-@import 'primeicons/primeicons.css';
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+    /* Tabler Icons: ti-<name> (tailwind.config.js) gives the drawing; the size is the font size, the color the text color */
+    .ti {
+        display: inline-block;
+        flex-shrink: 0;
+        width: 1em;
+        height: 1em;
+        vertical-align: -0.125em;
+        background-color: currentColor;
+        -webkit-mask: var(--ti) center / contain no-repeat;
+        mask: var(--ti) center / contain no-repeat;
+        print-color-adjust: exact;
+    }
+}
+
+/* Without it the drawing would take the forced background color and disappear */
+@media (forced-colors: active) {
+    .ti {
+        forced-color-adjust: none;
+    }
+}
 
 /* On the body, so the background also covers a page that scrolls sideways */
 body {

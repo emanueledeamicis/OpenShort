@@ -1,7 +1,7 @@
 <div class="px-6 py-8">
     <div class="flex items-center justify-between mb-6">
         <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-0">🔗 Links</h1>
-        <p-button label="New Link" icon="pi pi-plus" (onClick)="openCreateDialog()" />
+        <p-button label="New Link" icon="ti ti-plus" (onClick)="openCreateDialog()" />
     </div>
 
     <p-message *ngIf="pageErrorMessage" severity="error" [text]="pageErrorMessage" styleClass="mb-4"></p-message>
@@ -26,7 +26,7 @@
                                 class="hover:underline">
                                 https://{{ link.domain }}/{{ link.slug }}
                             </a>
-                            <p-button icon="pi pi-copy" [rounded]="true" [text]="true" size="small" pTooltip="Copy URL"
+                            <p-button icon="ti ti-copy" [rounded]="true" [text]="true" size="small" pTooltip="Copy URL" ariaLabel="Copy URL"
                                 tooltipPosition="top"
                                 (onClick)="copyToClipboard('https://' + link.domain + '/' + link.slug)"
                                 styleClass="!text-surface-500 hover:!text-primary-700" />
@@ -42,14 +42,15 @@
                     <td class="text-surface-600 dark:text-surface-400">{{ link.createdAt | date }}</td>
                     <td>
                         <div class="flex gap-1">
-                            <p-button [icon]="link.isActive ? 'pi pi-pause' : 'pi pi-play'"
+                            <p-button [icon]="link.isActive ? 'ti ti-player-pause' : 'ti ti-player-play'"
                                 [severity]="link.isActive ? 'warn' : 'success'" [rounded]="true" [outlined]="true"
                                 size="small" [pTooltip]="link.isActive ? 'Deactivate' : 'Activate'"
+                                [ariaLabel]="link.isActive ? 'Deactivate' : 'Activate'"
                                 (onClick)="openToggleConfirm(link)" />
-                            <p-button icon="pi pi-pencil" severity="info" [rounded]="true" [outlined]="true"
-                                size="small" pTooltip="Edit" (onClick)="openEditDialog(link)" />
-                            <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [outlined]="true"
-                                size="small" pTooltip="Delete" (onClick)="openDeleteConfirm(link)" />
+                            <p-button icon="ti ti-pencil" severity="info" [rounded]="true" [outlined]="true"
+                                size="small" pTooltip="Edit" ariaLabel="Edit" (onClick)="openEditDialog(link)" />
+                            <p-button icon="ti ti-trash" severity="danger" [rounded]="true" [outlined]="true"
+                                size="small" pTooltip="Delete" ariaLabel="Delete" (onClick)="openDeleteConfirm(link)" />
                         </div>
                     </td>
                 </tr>
@@ -257,15 +258,16 @@
 </p-dialog>
 
 <!-- Delete Confirmation Dialog -->
-<p-dialog header="Confirm Delete" [(visible)]="showDeleteConfirm" [modal]="true" [style]="{ width: '400px' }"
+<p-dialog header="Confirm Delete" [(visible)]="showDeleteConfirm" [modal]="true"
+    [style]="{ width: '400px', 'max-width': 'calc(100vw - 2rem)' }"
     [draggable]="false" [resizable]="false">
     <div class="flex flex-col gap-4">
         <div class="flex items-center gap-3">
-            <i class="pi pi-exclamation-triangle text-4xl text-red-500"></i>
-            <div>
+            <i class="ti ti-alert-triangle text-4xl text-red-500" aria-hidden="true"></i>
+            <div class="min-w-0">
                 <p class="font-bold text-lg">Delete Link</p>
                 <p class="text-surface-600 dark:text-surface-400">
-                    Are you sure you want to delete the link <strong>{{ selectedLink?.slug }}</strong>?
+                    Are you sure you want to delete the link <strong class="break-all">{{ selectedLink?.slug }}</strong>?
                 </p>
                 <p class="text-red-600 font-medium mt-2">
                     ⚠️ This action is irreversible!
@@ -281,17 +283,18 @@
 </p-dialog>
 
 <!-- Toggle Confirmation Dialog -->
-<p-dialog header="Confirm Status Change" [(visible)]="showToggleConfirm" [modal]="true" [style]="{ width: '400px' }"
+<p-dialog header="Confirm Status Change" [(visible)]="showToggleConfirm" [modal]="true"
+    [style]="{ width: '400px', 'max-width': 'calc(100vw - 2rem)' }"
     [draggable]="false" [resizable]="false">
     <div class="flex flex-col gap-4">
         <div class="flex items-center gap-3">
-            <i
-                [class]="'pi text-4xl ' + (selectedLink?.isActive ? 'pi-pause-circle text-yellow-500' : 'pi-play-circle text-green-500')"></i>
-            <div>
+            <i aria-hidden="true"
+                [class]="'ti text-4xl ' + (selectedLink?.isActive ? 'ti-circle-pause text-yellow-500' : 'ti-circle-play text-green-500')"></i>
+            <div class="min-w-0">
                 <p class="font-bold text-lg">{{ selectedLink?.isActive ? 'Deactivate' : 'Activate' }} Link</p>
                 <p class="text-surface-600 dark:text-surface-400">
                     Are you sure you want to {{ selectedLink?.isActive ? 'deactivate' : 'activate' }} the link
-                    <strong>{{ selectedLink?.slug }}</strong>?
+                    <strong class="break-all">{{ selectedLink?.slug }}</strong>?
                 </p>
                 <p *ngIf="selectedLink?.isActive" class="text-yellow-600 font-medium mt-2">
                     ⚠️ Deactivated links will not redirect visitors.

@@ -22,38 +22,38 @@ import packageJson from '../../../../../package.json';
         <nav class="flex-1 flex flex-col gap-2">
             <a routerLink="/dashboard" routerLinkActive="!bg-primary-50 dark:!bg-primary-900/20 !text-primary-700 dark:!text-primary-400" ariaCurrentWhenActive="page" 
                class="p-3 rounded-lg flex items-center gap-3 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
-                <i class="pi pi-home"></i>
+                <i class="ti ti-home" aria-hidden="true"></i>
                 <span class="font-medium">Dashboard</span>
             </a>
             <a routerLink="/links" routerLinkActive="!bg-primary-50 dark:!bg-primary-900/20 !text-primary-700 dark:!text-primary-400" ariaCurrentWhenActive="page" 
                class="p-3 rounded-lg flex items-center gap-3 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
-                <i class="pi pi-link"></i>
+                <i class="ti ti-link" aria-hidden="true"></i>
                 <span class="font-medium">Links</span>
             </a>
              <a routerLink="/domains" routerLinkActive="!bg-primary-50 dark:!bg-primary-900/20 !text-primary-700 dark:!text-primary-400" ariaCurrentWhenActive="page" 
                class="p-3 rounded-lg flex items-center gap-3 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
-                <i class="pi pi-globe"></i>
+                <i class="ti ti-world" aria-hidden="true"></i>
                 <span class="font-medium">Domains</span>
             </a>
              <a routerLink="/users" routerLinkActive="!bg-primary-50 dark:!bg-primary-900/20 !text-primary-700 dark:!text-primary-400" ariaCurrentWhenActive="page" 
                class="p-3 rounded-lg flex items-center gap-3 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
-                <i class="pi pi-users"></i>
+                <i class="ti ti-users" aria-hidden="true"></i>
                 <span class="font-medium">Users</span>
             </a>
              <a routerLink="/security" routerLinkActive="!bg-primary-50 dark:!bg-primary-900/20 !text-primary-700 dark:!text-primary-400" ariaCurrentWhenActive="page" 
                class="p-3 rounded-lg flex items-center gap-3 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
-                <i class="pi pi-lock"></i>
+                <i class="ti ti-lock" aria-hidden="true"></i>
                 <span class="font-medium">Security</span>
             </a>
              <a routerLink="/settings" routerLinkActive="!bg-primary-50 dark:!bg-primary-900/20 !text-primary-700 dark:!text-primary-400" ariaCurrentWhenActive="page" 
                class="p-3 rounded-lg flex items-center gap-3 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
-                <i class="pi pi-cog"></i>
+                <i class="ti ti-settings" aria-hidden="true"></i>
                 <span class="font-medium">Settings</span>
             </a>
              <button 
                 (click)="logout()"
                 class="w-full text-left p-3 rounded-lg flex items-center gap-3 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
-                <i class="pi pi-sign-out"></i>
+                <i class="ti ti-logout" aria-hidden="true"></i>
                 <span class="font-medium">Logout</span>
             </button>
         </nav>
@@ -64,13 +64,13 @@ import packageJson from '../../../../../package.json';
              rel="noreferrer"
              class="group flex items-center justify-between rounded-lg border border-surface-200 bg-surface-50 px-3 py-3 text-sm text-surface-600 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 dark:border-surface-700 dark:bg-surface-800/60 dark:text-surface-300 dark:hover:border-primary-700 dark:hover:bg-primary-900/20 dark:hover:text-primary-300">
               <span class="flex items-center gap-3">
-                  <i class="pi pi-globe text-base"></i>
+                  <i class="ti ti-world text-base" aria-hidden="true"></i>
                   <span>
                       <span class="block font-medium">Visit OpenShort.tech</span>
                       <span class="block text-xs text-surface-500 group-hover:text-primary-700 dark:text-surface-400 dark:group-hover:text-primary-300">External link</span>
                   </span>
               </span>
-              <i class="pi pi-external-link text-xs opacity-70"></i>
+              <i class="ti ti-external-link text-sm opacity-70" aria-hidden="true"></i>
           </a>
         </div>
       </aside>

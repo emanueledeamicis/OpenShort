@@ -63,14 +63,14 @@ export async function deactivateLink(page: Page, domain: string, slug: string): 
     await page.goto('/links');
 
     const link = row(page, `${domain}/${slug}`);
-    await link.locator('button:has(.pi-pause)').click();
+    await link.getByRole('button', { name: 'Deactivate', exact: true }).click();
     await page.getByRole('dialog', { name: 'Confirm Status Change' }).getByRole('button', { name: 'Deactivate' }).click();
     await expect(link).toContainText('Inactive');
 }
 
 async function openDomainSettings(page: Page, host: string): Promise<Locator> {
     await page.goto('/domains');
-    await row(page, host).locator('button:has(.pi-cog)').click();
+    await row(page, host).getByRole('button', { name: 'Settings', exact: true }).click();
 
     return page.getByRole('dialog', { name: 'Domain Settings' });
 }

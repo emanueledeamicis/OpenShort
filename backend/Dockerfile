@@ -47,6 +47,8 @@ COPY --from=frontend-build /app/dist/OpenShort.Frontend/browser /var/www/html
 # License notices of the third-party components shipped in the image
 COPY LICENSE THIRD-PARTY-NOTICES.md /app/licenses/
 COPY --from=frontend-build /app/dist/OpenShort.Frontend/3rdpartylicenses.txt /app/licenses/frontend-3rdpartylicenses.txt
+# The drawings of Tabler Icons reach the styles through Tailwind, so the Angular build does not list them
+COPY --from=frontend-build /app/node_modules/@tabler/icons/LICENSE /app/licenses/tabler-icons-LICENSE.txt
 # The GPL asks for its text to travel with the MySQL connector: the file comes from the restored package
 COPY --from=publish /root/.nuget/packages/mysql.data/*/LICENSE /app/licenses/mysql-connector-net-LICENSE.txt
 

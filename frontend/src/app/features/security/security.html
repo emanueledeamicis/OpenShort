@@ -22,7 +22,7 @@
 
         <!-- Loading -->
         <div *ngIf="isLoadingApiKey" class="text-surface-500">
-            <i class="pi pi-spin pi-spinner mr-2"></i> Loading...
+            <i class="ti ti-loader-2 animate-spin mr-2" aria-hidden="true"></i> Loading...
         </div>
 
         <div *ngIf="!isLoadingApiKey">
@@ -54,7 +54,7 @@
                     class="flex items-center gap-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-3">
                     <code
                         class="flex-1 text-green-700 dark:text-green-300 font-mono break-all">{{ generatedKey }}</code>
-                    <p-button [label]="keyCopied ? 'Copied!' : 'Copy'" [icon]="keyCopied ? 'pi pi-check' : 'pi pi-copy'"
+                    <p-button [label]="keyCopied ? 'Copied!' : 'Copy'" [icon]="keyCopied ? 'ti ti-check' : 'ti ti-copy'"
                         severity="success" [outlined]="true" (onClick)="copyKey()" />
                 </div>
                 <p-button label="I have saved the key" severity="secondary" [text]="true"
@@ -76,7 +76,7 @@
             <!-- Generate Button -->
             <div *ngIf="!generatedKey && !showConfirmRegenerate">
                 <p-button [label]="apiKeyInfo?.exists ? 'Regenerate API Key' : 'Generate API Key'"
-                    [icon]="apiKeyInfo?.exists ? 'pi pi-refresh' : 'pi pi-key'" (onClick)="promptGenerateApiKey()"
+                    [icon]="apiKeyInfo?.exists ? 'ti ti-refresh' : 'ti ti-key'" (onClick)="promptGenerateApiKey()"
                     [loading]="isGeneratingApiKey" />
             </div>
         </div>
@@ -116,7 +116,7 @@
             <p-message *ngIf="passwordMessage" severity="success" [text]="passwordMessage" />
             <p-message *ngIf="passwordError" severity="error" [text]="passwordError" />
 
-            <p-button type="submit" label="Change Password" icon="pi pi-lock" [disabled]="passwordForm.invalid"
+            <p-button type="submit" label="Change Password" icon="ti ti-lock" [disabled]="passwordForm.invalid"
                 [loading]="isChangingPassword" />
         </form>
     </div>

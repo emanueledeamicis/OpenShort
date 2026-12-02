@@ -46,11 +46,13 @@ The dashboard is compiled into JavaScript and CSS bundles that include code from
 | Angular (`@angular/*`) | Google LLC | MIT |
 | PrimeNG (`primeng`, `@primeng/themes`), community version | PrimeTek | MIT |
 | PrimeUIX (`@primeuix/*`) | PrimeTek | MIT |
-| PrimeIcons | PrimeTek | MIT |
 | RxJS | RxJS contributors | Apache-2.0 |
 | tslib | Microsoft | 0BSD |
 | qrcode-generator | Kazuhiko Arase | MIT |
 | Tailwind CSS (generated styles) | Tailwind Labs | MIT |
+| Tabler Icons (`@tabler/icons`), the drawings of the icons | Paweł Kuna | MIT |
+
+The drawings of Tabler Icons are written into the styles at build time: their license text is in `/app/licenses/tabler-icons-LICENSE.txt` inside the image.
 
 ## System packages in the image
 

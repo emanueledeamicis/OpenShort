@@ -6,7 +6,7 @@
     </p>
 
     <div *ngIf="isLoading" class="text-surface-500">
-        <i class="pi pi-spin pi-spinner mr-2"></i> Loading...
+        <i class="ti ti-loader-2 animate-spin mr-2" aria-hidden="true"></i> Loading...
     </div>
 
     <div *ngIf="!isLoading" class="flex flex-col gap-4 max-w-md">
@@ -15,7 +15,7 @@
 
         <!-- The status could not be loaded -->
         <div *ngIf="!status">
-            <p-button label="Retry" icon="pi pi-refresh" [outlined]="true" (onClick)="loadStatus()" />
+            <p-button label="Retry" icon="ti ti-refresh" [outlined]="true" (onClick)="loadStatus()" />
         </div>
 
         <!-- Recovery codes, shown once -->
@@ -30,7 +30,7 @@
                     class="font-mono text-surface-900 dark:text-surface-0">{{ recoveryCode }}</code>
             </div>
             <div class="flex gap-2 mt-3">
-                <p-button [label]="codesCopied ? 'Copied!' : 'Copy'" [icon]="codesCopied ? 'pi pi-check' : 'pi pi-copy'"
+                <p-button [label]="codesCopied ? 'Copied!' : 'Copy'" [icon]="codesCopied ? 'ti ti-check' : 'ti ti-copy'"
                     severity="success" [outlined]="true" (onClick)="copyRecoveryCodes()" />
                 <p-button label="I have saved the codes" severity="secondary" [text]="true"
                     (onClick)="dismissRecoveryCodes()" />
@@ -41,7 +41,7 @@
         <ng-container *ngIf="status && !recoveryCodes && !passwordAction && !setup">
             <div *ngIf="!status.isEnabled">
                 <p-message severity="secondary" text="Two-factor authentication is off." styleClass="mb-4" />
-                <p-button label="Set up two-factor authentication" icon="pi pi-shield"
+                <p-button label="Set up two-factor authentication" icon="ti ti-shield"
                     (onClick)="askPassword('setup')" />
             </div>
 
@@ -51,9 +51,9 @@
                     Recovery codes left: <span class="font-medium">{{ status.recoveryCodesLeft }}</span>
                 </p>
                 <div class="flex flex-wrap gap-2">
-                    <p-button label="New recovery codes" icon="pi pi-refresh" [outlined]="true"
+                    <p-button label="New recovery codes" icon="ti ti-refresh" [outlined]="true"
                         (onClick)="askPassword('recovery-codes')" />
-                    <p-button label="Turn off" icon="pi pi-times" severity="danger" [outlined]="true"
+                    <p-button label="Turn off" icon="ti ti-x" severity="danger" [outlined]="true"
                         (onClick)="askPassword('disable')" />
                 </div>
             </div>
@@ -97,7 +97,7 @@
                 inputmode="numeric" autocomplete="one-time-code" maxlength="16" placeholder="123 456" class="w-full"
                 [disabled]="isBusy" />
             <div class="flex gap-2">
-                <p-button type="submit" label="Turn on" icon="pi pi-check" [disabled]="!code.trim()"
+                <p-button type="submit" label="Turn on" icon="ti ti-check" [disabled]="!code.trim()"
                     [loading]="isBusy" />
                 <p-button label="Cancel" severity="secondary" [text]="true" [disabled]="isBusy" (onClick)="cancel()" />
             </div>

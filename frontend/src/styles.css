@@ -17,10 +17,12 @@
     }
 }
 
-/* Without it the drawing would take the forced background color and disappear */
+/* With forced colors the drawing takes the system color of the text around it, as a font icon would: without
+   preserve-parent-color the background would take the forced background color and the drawing disappear */
 @media (forced-colors: active) {
     .ti {
-        forced-color-adjust: none;
+        forced-color-adjust: preserve-parent-color;
+        color: inherit;
     }
 }
 

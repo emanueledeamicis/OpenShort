@@ -258,15 +258,16 @@
 </p-dialog>
 
 <!-- Delete Confirmation Dialog -->
-<p-dialog header="Confirm Delete" [(visible)]="showDeleteConfirm" [modal]="true" [style]="{ width: '400px' }"
+<p-dialog header="Confirm Delete" [(visible)]="showDeleteConfirm" [modal]="true"
+    [style]="{ width: '400px', 'max-width': 'calc(100vw - 2rem)' }"
     [draggable]="false" [resizable]="false">
     <div class="flex flex-col gap-4">
         <div class="flex items-center gap-3">
             <i class="ti ti-alert-triangle text-4xl text-red-500" aria-hidden="true"></i>
-            <div>
+            <div class="min-w-0">
                 <p class="font-bold text-lg">Delete Link</p>
                 <p class="text-surface-600 dark:text-surface-400">
-                    Are you sure you want to delete the link <strong>{{ selectedLink?.slug }}</strong>?
+                    Are you sure you want to delete the link <strong class="break-all">{{ selectedLink?.slug }}</strong>?
                 </p>
                 <p class="text-red-600 font-medium mt-2">
                     ⚠️ This action is irreversible!
@@ -282,17 +283,18 @@
 </p-dialog>
 
 <!-- Toggle Confirmation Dialog -->
-<p-dialog header="Confirm Status Change" [(visible)]="showToggleConfirm" [modal]="true" [style]="{ width: '400px' }"
+<p-dialog header="Confirm Status Change" [(visible)]="showToggleConfirm" [modal]="true"
+    [style]="{ width: '400px', 'max-width': 'calc(100vw - 2rem)' }"
     [draggable]="false" [resizable]="false">
     <div class="flex flex-col gap-4">
         <div class="flex items-center gap-3">
             <i aria-hidden="true"
                 [class]="'ti text-4xl ' + (selectedLink?.isActive ? 'ti-circle-pause text-yellow-500' : 'ti-circle-play text-green-500')"></i>
-            <div>
+            <div class="min-w-0">
                 <p class="font-bold text-lg">{{ selectedLink?.isActive ? 'Deactivate' : 'Activate' }} Link</p>
                 <p class="text-surface-600 dark:text-surface-400">
                     Are you sure you want to {{ selectedLink?.isActive ? 'deactivate' : 'activate' }} the link
-                    <strong>{{ selectedLink?.slug }}</strong>?
+                    <strong class="break-all">{{ selectedLink?.slug }}</strong>?
                 </p>
                 <p *ngIf="selectedLink?.isActive" class="text-yellow-600 font-medium mt-2">
                     ⚠️ Deactivated links will not redirect visitors.

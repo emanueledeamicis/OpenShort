@@ -17,6 +17,18 @@ const tablerMask = (name) => {
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 };
 
+// A ti-<name> that Tabler does not have, mistyped or renamed in a new version, would show a filled square:
+// the build stops instead
+const src = path.join(__dirname, 'src');
+const unknownIcons = fs.readdirSync(src, { recursive: true })
+    .filter((file) => /\.(html|ts)$/.test(file))
+    .flatMap((file) => [...fs.readFileSync(path.join(src, file), 'utf8').matchAll(/(?<![\w-])ti-([a-z0-9]+(?:-[a-z0-9]+)*)(?![\w-])/g)]
+        .filter(([, name]) => !Object.hasOwn(tablerNames, name))
+        .map(([token]) => `${token} in src/${file.split(path.sep).join('/')}`));
+if (unknownIcons.length) {
+    throw new Error(`Icons that Tabler Icons does not have: ${unknownIcons.join(', ')}`);
+}
+
 const themeColor = (name) => `color-mix(in srgb, var(--p-${name}) calc(<alpha-value> * 100%), transparent)`;
 const shades = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 const palette = (name, steps) => Object.fromEntries(steps.map((step) => [step, themeColor(`${name}-${step}`)]));
@@ -37,6 +49,6 @@ module.exports = {
         },
     },
     plugins: [
-        plugin(({ matchUtilities }) => matchUtilities({ ti: (name) => ({ '--ti': tablerMask(name) }) }, { values: tablerNames })),
+        plugin(({ matchUtilities }) => matchUtilities({ ti: (name) => (Object.hasOwn(tablerNames, name) ? { '--ti': tablerMask(name) } : null) }, { values: tablerNames })),
     ],
 }

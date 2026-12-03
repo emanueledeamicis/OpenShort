@@ -195,6 +195,17 @@ public class ValidationOverHttpTests
     [Test]
     public async Task UpdateLink_ShouldKeepTheType_WhenTheBodyLeavesItOut()
     {
+        await UpdateWithoutTheTypeAsync(new { destinationUrl = "https://example.com/other" });
+    }
+
+    [Test]
+    public async Task UpdateLink_ShouldKeepTheType_WhenTheBodySendsItAsNull()
+    {
+        await UpdateWithoutTheTypeAsync(new { destinationUrl = "https://example.com/other", redirectType = (int?)null });
+    }
+
+    private async Task UpdateWithoutTheTypeAsync(object body)
+    {
         // Arrange
         _linkServiceMock
             .Setup(service => service.GetByIdAsync(7))
@@ -202,7 +213,7 @@ public class ValidationOverHttpTests
         _linkServiceMock.Setup(service => service.UpdateAsync(It.IsAny<Link>())).ReturnsAsync(true);
 
         // Act
-        using var response = await _client.PutAsJsonAsync("/api/links/7", new { destinationUrl = "https://example.com/other" });
+        using var response = await _client.PutAsJsonAsync("/api/links/7", body);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);

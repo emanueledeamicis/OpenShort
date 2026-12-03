@@ -171,7 +171,7 @@ Request body:
 }
 ```
 
-All the fields of the body are replaced: a field left out goes back to its default (`isActive` true, `title` and `notes` empty). `redirectType` is the exception: left out, the link keeps its type. The slug and the domain of a link cannot be changed.
+All the fields of the body are replaced: a field left out goes back to its default (`isActive` true, `title` and `notes` empty). `redirectType` is the exception: left out or `null`, the link keeps its type. The slug and the domain of a link cannot be changed.
 
 `destinationUrl`, `title` and `notes` follow the rules of the creation. One exception: a value equal to the stored one, as the API returns it, is accepted as it is. A link created by an earlier version with another scheme, or with a value over the maximum length, can still be renamed or turned off. A new `title` or new `notes` over the maximum length are rejected with `400 Bad Request` and the reason in `detail` only: "Title must be at most 100 characters." or "Notes must be at most 500 characters."
 

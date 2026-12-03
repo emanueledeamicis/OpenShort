@@ -29,7 +29,7 @@ export interface CreateLinkDto {
 
 export interface UpdateLinkDto {
     destinationUrl: string;
-    redirectType?: RedirectType;
+    redirectType: RedirectType;
     title?: string;
     notes?: string;
     isActive: boolean;

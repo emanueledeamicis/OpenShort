@@ -248,7 +248,7 @@ public class UpdateLinkDto
 {
     public required string DestinationUrl { get; set; }
 
-    // Left out: the link keeps its type. The default changed from 301 to 302, and a program that does
+    // Left out or null: the link keeps its type. The default changed from 301 to 302, and a program that does
     // not send it must not turn its permanent links into temporary ones
     public RedirectType? RedirectType { get; set; }
 

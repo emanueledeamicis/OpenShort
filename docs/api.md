@@ -142,8 +142,8 @@ Field notes:
 - `destinationUrl` is required and must be an absolute `http://` or `https://` URL: any other scheme is rejected with `400 Bad Request`. It is stored, and returned, as it is sent to the visitor: with ASCII characters only. `https://example.com/caffè` becomes `https://example.com/caff%C3%A8`, an international host its `xn--` form. The maximum length is checked on this form. A destination stored by a version before 0.4.1 is returned as it was stored until it is changed
 - `slug` is optional: when it is missing or empty, OpenShort generates one. It can contain only the letters `a`-`z` and `A`-`Z`, digits, `-` and `_`: any other character is rejected with `400 Bad Request`. It is stored in lower case and is unique within its domain. In a short URL the case of the slug does not matter: `/Promo` and `/promo` are the same link. A slug with other characters, stored by a version before 0.4.1, keeps working. For those slugs only: a letter with an accent is another slug with SQLite, while MySQL may read it as the plain letter
 - `domain` is required, and must already exist in OpenShort and be active. A domain with letters outside ASCII can be written with them or in its `xn--` form: the link is returned with the `xn--` form
-- `redirectType: 301` means permanent redirect and is the default
-- `redirectType: 302` means temporary redirect
+- `redirectType: 302` means temporary redirect and is the default: every visit reaches OpenShort, is counted, and follows a new destination at once
+- `redirectType: 301` means permanent redirect: browsers keep it, and a browser that has it goes to the destination by itself, so its next visits are not counted and do not see a new destination. Until 0.4.2 it was the default
 - `title` and `notes` are optional
 - Maximum lengths: `slug` 50 characters, `destinationUrl` 2048, `title` 100, `notes` 500. A longer value is rejected with `400 Bad Request`
 - `isActive` controls whether the short link can be resolved publicly; the default is `true`
@@ -171,7 +171,7 @@ Request body:
 }
 ```
 
-All the fields of the body are replaced: a field left out goes back to its default (`redirectType` 301, `isActive` true, `title` and `notes` empty). The slug and the domain of a link cannot be changed.
+All the fields of the body are replaced: a field left out goes back to its default (`isActive` true, `title` and `notes` empty). `redirectType` is the exception: left out or `null`, the link keeps its type. The slug and the domain of a link cannot be changed.
 
 `destinationUrl`, `title` and `notes` follow the rules of the creation. One exception: a value equal to the stored one, as the API returns it, is accepted as it is. A link created by an earlier version with another scheme, or with a value over the maximum length, can still be renamed or turned off. A new `title` or new `notes` over the maximum length are rejected with `400 Bad Request` and the reason in `detail` only: "Title must be at most 100 characters." or "Notes must be at most 500 characters."
 

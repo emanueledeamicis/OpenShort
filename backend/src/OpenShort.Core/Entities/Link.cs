@@ -24,7 +24,9 @@ public class Link
 
     public bool IsActive { get; set; } = true;
 
-    public RedirectType RedirectType { get; set; } = RedirectType.Permanent;
+    // Temporary by default: a browser keeps a permanent redirect and goes to the destination by itself,
+    // so its next visits are not counted and do not see a new destination
+    public RedirectType RedirectType { get; set; } = RedirectType.Temporary;
 
     [MaxLength(100)]
     public string? Title { get; set; }

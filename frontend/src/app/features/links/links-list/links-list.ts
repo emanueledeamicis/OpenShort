@@ -68,8 +68,8 @@ export class LinksListComponent implements OnInit, OnDestroy {
     private subscription = new Subscription();
 
     redirectTypeOptions = [
-        { label: 'Permanent (301)', value: RedirectType.Permanent },
-        { label: 'Temporary (302)', value: RedirectType.Temporary }
+        { label: 'Temporary (302)', value: RedirectType.Temporary },
+        { label: 'Permanent (301)', value: RedirectType.Permanent }
     ];
 
     constructor(
@@ -82,7 +82,7 @@ export class LinksListComponent implements OnInit, OnDestroy {
             destinationUrl: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/), Validators.maxLength(this.maxLengths.destinationUrl)]],
             slug: ['', [Validators.pattern(LinksListComponent.slugPattern), Validators.maxLength(this.maxLengths.slug)]],
             domain: ['', Validators.required],
-            redirectType: [RedirectType.Permanent, Validators.required],
+            redirectType: [RedirectType.Temporary, Validators.required],
             title: ['', Validators.maxLength(this.maxLengths.title)],
             notes: ['', Validators.maxLength(this.maxLengths.notes)],
             isActive: [true]
@@ -90,7 +90,7 @@ export class LinksListComponent implements OnInit, OnDestroy {
 
         this.editForm = this.fb.group({
             destinationUrl: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/), this.maxLengthWhenChanged('destinationUrl')]],
-            redirectType: [RedirectType.Permanent, Validators.required],
+            redirectType: [RedirectType.Temporary, Validators.required],
             title: ['', this.maxLengthWhenChanged('title')],
             notes: ['', this.maxLengthWhenChanged('notes')],
             isActive: [true]
@@ -183,7 +183,7 @@ export class LinksListComponent implements OnInit, OnDestroy {
         this.linkForm.reset({
             isActive: true,
             domain: '',
-            redirectType: RedirectType.Permanent
+            redirectType: RedirectType.Temporary
         });
         this.errorMessage = '';
         this.pageErrorMessage = '';

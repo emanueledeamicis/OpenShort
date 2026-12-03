@@ -149,7 +149,7 @@ public class LinksController : ControllerBase
 
         // 3. Update fields
         existingLink.DestinationUrl = formattedDestinationUrl;
-        existingLink.RedirectType = dto.RedirectType;
+        existingLink.RedirectType = dto.RedirectType ?? existingLink.RedirectType;
         existingLink.Title = dto.Title;
         existingLink.Notes = dto.Notes;
         existingLink.IsActive = dto.IsActive;
@@ -232,7 +232,7 @@ public class CreateLinkDto
     public string? Slug { get; set; }
 
     public string? Domain { get; set; }
-    public RedirectType RedirectType { get; set; } = RedirectType.Permanent;
+    public RedirectType RedirectType { get; set; } = RedirectType.Temporary;
 
     [StringLength(LinkLimits.TitleMaxLength)]
     public string? Title { get; set; }
@@ -248,7 +248,9 @@ public class UpdateLinkDto
 {
     public required string DestinationUrl { get; set; }
 
-    public RedirectType RedirectType { get; set; } = RedirectType.Permanent;
+    // Left out or null: the link keeps its type. The default changed from 301 to 302, and a program that does
+    // not send it must not turn its permanent links into temporary ones
+    public RedirectType? RedirectType { get; set; }
 
     public string? Title { get; set; }
 

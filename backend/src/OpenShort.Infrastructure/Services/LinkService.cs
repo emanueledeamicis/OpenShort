@@ -70,17 +70,20 @@ public class LinkService : ILinkService
             link = await _context.Links
                 .FirstOrDefaultAsync(l => l.Slug == slug && l.Domain == domain);
 
-            if (link == null || !IsAvailable(link) || !await IsDomainActiveAsync(domain))
+            if (link != null && (!IsAvailable(link) || !await IsDomainActiveAsync(domain)))
             {
-                return null;
+                link = null;
             }
 
-            // 3. Save to cache if valid, under the host and the slug of the link: the database may match
-            // more spellings than the stored one (MySQL ignores accents), and only this entry is removed with the link
+            // 3. Save to cache. A valid link goes under its own host and slug: the database may match
+            // more spellings than the stored one (MySQL ignores accents), and only this entry is removed with
+            // the link. A missing one goes under the request, for a short time: creating the link, turning it
+            // on or turning its domain on removes it before then
             var cacheDurationSeconds = await _settingService.GetSettingAsync(CacheDurationSecondsSettingKey, 60);
             if (cacheDurationSeconds > 0)
             {
-                _redirectCache.Set(link.Domain, link.Slug, link, TimeSpan.FromSeconds(cacheDurationSeconds), cacheSnapshot);
+                var duration = RedirectCache.GetDuration(cacheDurationSeconds, found: link != null);
+                _redirectCache.Set(link?.Domain ?? domain, link?.Slug ?? slug, link, duration, cacheSnapshot);
             }
         }
 
@@ -144,6 +147,10 @@ public class LinkService : ILinkService
             {
                 _context.Links.Add(link);
                 await _context.SaveChangesAsync();
+
+                // The link may be in the cache as missing
+                _redirectCache.Remove(link.Domain, link.Slug);
+
                 return link;
             }
             catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))

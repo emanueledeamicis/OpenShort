@@ -7,13 +7,17 @@ namespace OpenShort.Infrastructure.Services;
 
 public class DomainService : IDomainService
 {
+    private const string CacheDurationSecondsSettingKey = "CacheDurationSeconds";
+
     private readonly AppDbContext _context;
     private readonly RedirectCache _redirectCache;
+    private readonly ISettingService _settingService;
 
-    public DomainService(AppDbContext context, RedirectCache redirectCache)
+    public DomainService(AppDbContext context, RedirectCache redirectCache, ISettingService settingService)
     {
         _context = context;
         _redirectCache = redirectCache;
+        _settingService = settingService;
     }
 
     public async Task<IEnumerable<Domain>> GetAllAsync()
@@ -31,6 +35,26 @@ public class DomainService : IDomainService
         return await _context.Domains.FirstOrDefaultAsync(d => d.Host == host);
     }
 
+    // For the public redirect, through the cache: a domain to read, not to change
+    public async Task<Domain?> GetByHostForRedirectAsync(string host)
+    {
+        if (_redirectCache.TryGetDomain(host, out var domain))
+        {
+            return domain;
+        }
+
+        var cacheSnapshot = _redirectCache.TakeSnapshot();
+        domain = await _context.Domains.AsNoTracking().FirstOrDefaultAsync(d => d.Host == host);
+
+        var cacheDurationSeconds = await _settingService.GetSettingAsync(CacheDurationSecondsSettingKey, 60);
+        if (cacheDurationSeconds > 0)
+        {
+            _redirectCache.SetDomain(host, domain, RedirectCache.GetDuration(cacheDurationSeconds, found: domain != null), cacheSnapshot);
+        }
+
+        return domain;
+    }
+
     public async Task<Domain?> CreateAsync(Domain domain)
     {
         if (await _context.Domains.AnyAsync(d => d.Host == domain.Host))
@@ -40,6 +64,10 @@ public class DomainService : IDomainService
 
         _context.Domains.Add(domain);
         await _context.SaveChangesAsync();
+
+        // Its host and its links may be in the cache as missing
+        _redirectCache.Clear();
+
         return domain;
     }
 
@@ -51,11 +79,9 @@ public class DomainService : IDomainService
         {
             await _context.SaveChangesAsync();
 
-            // The links of a domain turned off must stop at once, not when their cache entry expires
-            if (!domain.IsActive)
-            {
-                _redirectCache.Clear();
-            }
+            // The links of a domain turned off must stop at once, those of a domain turned on start at once,
+            // and the settings for a missing link apply at once
+            _redirectCache.Clear();
 
             return true;
         }

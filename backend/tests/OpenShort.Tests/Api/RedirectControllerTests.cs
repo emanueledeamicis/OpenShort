@@ -180,7 +180,7 @@ public class RedirectControllerTests
             NotFoundRedirectUrl = "https://example.com/not-found"
         };
         _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "go")).ReturnsAsync(link);
-        _mockDomainService.Setup(s => s.GetByHostAsync("localhost")).ReturnsAsync(domain);
+        _mockDomainService.Setup(s => s.GetByHostForRedirectAsync("localhost")).ReturnsAsync(domain);
 
         // Act
         var result = await _controller.RedirectToUrl("go");
@@ -204,7 +204,7 @@ public class RedirectControllerTests
             NotFoundRedirectUrl = storedUrl
         };
         _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "unknown")).ReturnsAsync((Link?)null);
-        _mockDomainService.Setup(s => s.GetByHostAsync("localhost")).ReturnsAsync(domain);
+        _mockDomainService.Setup(s => s.GetByHostForRedirectAsync("localhost")).ReturnsAsync(domain);
 
         // Act
         var result = await _controller.RedirectToUrl("unknown");
@@ -226,7 +226,7 @@ public class RedirectControllerTests
             NotFoundRedirectUrl = storedUrl
         };
         _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "unknown")).ReturnsAsync((Link?)null);
-        _mockDomainService.Setup(s => s.GetByHostAsync("localhost")).ReturnsAsync(domain);
+        _mockDomainService.Setup(s => s.GetByHostForRedirectAsync("localhost")).ReturnsAsync(domain);
 
         // Act
         var result = await _controller.RedirectToUrl("unknown");
@@ -297,7 +297,7 @@ public class RedirectControllerTests
             NotFoundRedirectUrl = "https://example.com/not-found"
         };
         _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("short.example.com", "unknown")).ReturnsAsync((Link?)null);
-        _mockDomainService.Setup(s => s.GetByHostAsync("short.example.com")).ReturnsAsync(domain);
+        _mockDomainService.Setup(s => s.GetByHostForRedirectAsync("short.example.com")).ReturnsAsync(domain);
 
         // Act
         var result = await _controller.RedirectToUrl("unknown");
@@ -318,7 +318,7 @@ public class RedirectControllerTests
             NotFoundRedirectUrl = "https://example.com/not-found"
         };
         _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "unknown")).ReturnsAsync((Link?)null);
-        _mockDomainService.Setup(s => s.GetByHostAsync("localhost")).ReturnsAsync(domain);
+        _mockDomainService.Setup(s => s.GetByHostForRedirectAsync("localhost")).ReturnsAsync(domain);
 
         // Act
         var result = await _controller.RedirectToUrl("unknown");
@@ -346,7 +346,7 @@ public class RedirectControllerTests
             NotFoundRedirectUrl = storedUrl
         };
         _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "unknown")).ReturnsAsync((Link?)null);
-        _mockDomainService.Setup(s => s.GetByHostAsync("localhost")).ReturnsAsync(domain);
+        _mockDomainService.Setup(s => s.GetByHostForRedirectAsync("localhost")).ReturnsAsync(domain);
 
         // Act
         var result = await _controller.RedirectToUrl("unknown");
@@ -361,7 +361,7 @@ public class RedirectControllerTests
     {
         // Arrange
         _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "unknown")).ReturnsAsync((Link?)null);
-        _mockDomainService.Setup(s => s.GetByHostAsync("localhost")).ReturnsAsync((Domain?)null);
+        _mockDomainService.Setup(s => s.GetByHostForRedirectAsync("localhost")).ReturnsAsync((Domain?)null);
 
         // Act
         var result = await _controller.RedirectToUrl("unknown");
@@ -369,7 +369,7 @@ public class RedirectControllerTests
         // Assert
         result.Should().BeOfType<ContentResult>();
         (result as ContentResult)!.StatusCode.Should().Be(StatusCodes.Status404NotFound);
-        _mockDomainService.Verify(s => s.GetByHostAsync("localhost"), Times.Once);
+        _mockDomainService.Verify(s => s.GetByHostForRedirectAsync("localhost"), Times.Once);
     }
 
     [Test]
@@ -383,7 +383,7 @@ public class RedirectControllerTests
             NotFoundRedirectUrl = "https://example.com/not-found"
         };
         _mockLinkService.Setup(s => s.ResolveAndTrackRedirectAsync("localhost", "unknown")).ReturnsAsync((Link?)null);
-        _mockDomainService.Setup(s => s.GetByHostAsync("localhost")).ReturnsAsync(domain);
+        _mockDomainService.Setup(s => s.GetByHostForRedirectAsync("localhost")).ReturnsAsync(domain);
 
         // Act
         var result = await _controller.RedirectToUrl("unknown");

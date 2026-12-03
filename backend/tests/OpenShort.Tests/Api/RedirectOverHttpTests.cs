@@ -122,7 +122,7 @@ public class RedirectOverHttpTests
     public async Task MissingLink_ShouldGoToTheAddressOfTheDomain_WhenTheDomainIsInternational()
     {
         // Arrange
-        _domainServiceMock.Setup(service => service.GetByHostAsync("xn--mnchen-3ya.example")).ReturnsAsync(new Domain
+        _domainServiceMock.Setup(service => service.GetByHostForRedirectAsync("xn--mnchen-3ya.example")).ReturnsAsync(new Domain
         {
             Host = "xn--mnchen-3ya.example",
             NotFoundBehavior = DomainNotFoundBehavior.RedirectToCustomUrl,

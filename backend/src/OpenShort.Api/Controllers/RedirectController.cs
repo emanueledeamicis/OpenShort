@@ -49,7 +49,7 @@ public class RedirectController : ControllerBase
 
             if (link == null)
             {
-                _logger.LogWarning("Redirect failed: Link not found or inactive for slug {Slug} on host {Host}", slug, host);
+                _logger.LogInformation("Redirect failed: Link not found or inactive for slug {Slug} on host {Host}", slug, host);
                 return await HandleMissingLinkAsync(host, slug);
             }
 
@@ -81,7 +81,7 @@ public class RedirectController : ControllerBase
 
     private async Task<IActionResult> HandleMissingLinkAsync(string host, string slug)
     {
-        var domain = await _domainService.GetByHostAsync(host);
+        var domain = await _domainService.GetByHostForRedirectAsync(host);
 
         if (domain?.NotFoundBehavior == DomainNotFoundBehavior.RedirectToCustomUrl &&
             WebUrl.TryParse(domain.NotFoundRedirectUrl, out var customUrl) &&

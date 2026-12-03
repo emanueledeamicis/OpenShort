@@ -4,7 +4,8 @@ using OpenShort.Core.Entities;
 
 namespace OpenShort.Infrastructure.Services;
 
-// The links already resolved by the public redirect, kept in memory for a short time
+// The links and the domains already looked up by the public redirect, kept in memory for a short time.
+// What was not found is kept too, as null: requests for a missing link do not reach the database again
 public class RedirectCache
 {
     private readonly IMemoryCache _cache;
@@ -14,6 +15,17 @@ public class RedirectCache
     // The memory cache cannot list its keys, so the entries of one domain cannot be removed one by one
     private CancellationTokenSource _generation = new();
     private long _removals;
+
+    // The longest time a missing link or domain is kept. The host and the slug come from whoever sends
+    // the request, and each new pair takes an entry: kept briefly, they cannot fill the memory
+    public static readonly TimeSpan MaxMissingDuration = TimeSpan.FromSeconds(10);
+
+    // How long to keep an entry, given the duration set for the cache
+    public static TimeSpan GetDuration(int cacheDurationSeconds, bool found)
+    {
+        var duration = TimeSpan.FromSeconds(cacheDurationSeconds);
+        return found || duration < MaxMissingDuration ? duration : MaxMissingDuration;
+    }
 
     public RedirectCache(IMemoryCache cache)
     {
@@ -32,13 +44,15 @@ public class RedirectCache
         }
     }
 
+    // True also for a link known to be missing, with link null
     public bool TryGet(string domain, string slug, out Link? link)
     {
         return _cache.TryGetValue(BuildKey(domain, slug), out link);
     }
 
-    // A link loaded before something was removed is not stored: it may be what had to go
-    public void Set(string domain, string slug, Link link, TimeSpan duration, Snapshot loadedAt)
+    // A link loaded before something was removed is not stored: it may be what had to go. Null stores
+    // the link as missing: creating it removes the entry like changing it does
+    public void Set(string domain, string slug, Link? link, TimeSpan duration, Snapshot loadedAt)
     {
         var options = new MemoryCacheEntryOptions()
             .SetAbsoluteExpiration(duration)
@@ -64,7 +78,24 @@ public class RedirectCache
         }
     }
 
-    // Removes every link. The old source is not disposed: a request may still hold its token
+    // True also for a host that is not a domain, with domain null
+    public bool TryGetDomain(string host, out Domain? domain)
+    {
+        return _cache.TryGetValue(new DomainKey(host.ToLowerInvariant()), out domain);
+    }
+
+    // Every change to a domain empties the whole cache, so the generation is enough to tell whether
+    // the domain changed after it was loaded
+    public void SetDomain(string host, Domain? domain, TimeSpan duration, Snapshot loadedAt)
+    {
+        var options = new MemoryCacheEntryOptions()
+            .SetAbsoluteExpiration(duration)
+            .AddExpirationToken(new CancellationChangeToken(loadedAt.Generation));
+
+        _cache.Set(new DomainKey(host.ToLowerInvariant()), domain, options);
+    }
+
+    // Removes every link and every domain. The old source is not disposed: a request may still hold its token
     public void Clear()
     {
         CancellationTokenSource previous;
@@ -81,6 +112,8 @@ public class RedirectCache
     // are kept apart: joined in one string, host "a_b" with slug "c" and host "a" with slug "b_c"
     // would be the same entry
     private readonly record struct Key(string Domain, string Slug);
+
+    private readonly record struct DomainKey(string Host);
 
     private static Key BuildKey(string domain, string slug) => new(domain.ToLowerInvariant(), slug.ToLowerInvariant());
 }

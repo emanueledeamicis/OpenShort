@@ -35,9 +35,9 @@ public class LinksControllerTests
         _mockSlugGenerator = new Mock<ISlugGenerator>();
         _mockLogger = new Mock<ILogger<LinksController>>();
         var redirectCache = new RedirectCache(new MemoryCache(new MemoryCacheOptions()));
-        _domainService = new DomainService(_context, redirectCache);
-
         var mockSettingService = new Mock<ISettingService>();
+        _domainService = new DomainService(_context, redirectCache, mockSettingService.Object);
+
         var channel = Channel.CreateUnbounded<ClickEvent>();
         var mockLinkLogger = new Mock<ILogger<LinkService>>();
         _linkService = new LinkService(_context, _mockSlugGenerator.Object, redirectCache, mockSettingService.Object, channel.Writer, mockLinkLogger.Object);

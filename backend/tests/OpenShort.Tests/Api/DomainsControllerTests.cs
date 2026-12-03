@@ -7,6 +7,7 @@ using Moq;
 using NUnit.Framework;
 using OpenShort.Api.Controllers;
 using OpenShort.Core.Entities;
+using OpenShort.Core.Interfaces;
 using OpenShort.Infrastructure.Data;
 using OpenShort.Infrastructure.Services;
 
@@ -29,7 +30,7 @@ public class DomainsControllerTests
 
         _context = new AppDbContext(options);
         _loggerMock = new Mock<ILogger<DomainsController>>();
-        _domainService = new DomainService(_context, new RedirectCache(new MemoryCache(new MemoryCacheOptions())));
+        _domainService = new DomainService(_context, new RedirectCache(new MemoryCache(new MemoryCacheOptions())), new Mock<ISettingService>().Object);
         _controller = new DomainsController(_domainService, _loggerMock.Object);
     }
 

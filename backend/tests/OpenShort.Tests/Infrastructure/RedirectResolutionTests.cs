@@ -49,7 +49,7 @@ public class RedirectResolutionTests
             _settingService.Object,
             _clickChannel.Writer,
             new Mock<ILogger<LinkService>>().Object);
-        _domainService = new DomainService(_context, _redirectCache);
+        _domainService = new DomainService(_context, _redirectCache, _settingService.Object);
 
         _domain = new Domain { Host = Host, IsActive = true };
         _context.Domains.Add(_domain);
@@ -166,7 +166,9 @@ public class RedirectResolutionTests
         var link = await _linkService.ResolveAndTrackRedirectAsync(Host, Slug);
 
         link.Should().BeNull();
-        _redirectCache.TryGet(Host, Slug, out _).Should().BeFalse();
+        // Kept as missing from now on
+        _redirectCache.TryGet(Host, Slug, out var cached).Should().BeTrue();
+        cached.Should().BeNull();
     }
 
     [Test]
@@ -286,16 +288,190 @@ public class RedirectResolutionTests
     }
 
     [Test]
-    public async Task UpdateDomain_ShouldKeepTheCache_WhenTheDomainStaysActive()
+    public async Task Resolve_ShouldAnswerFromTheCache_WhenAMissingLinkIsRequestedAgain()
+    {
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, Slug)).Should().BeNull();
+
+        // Added behind the back of the service, which would remove the entry
+        await AddLinkAsync();
+
+        var link = await _linkService.ResolveAndTrackRedirectAsync(Host, Slug);
+
+        link.Should().BeNull();
+        _redirectCache.TryGet(Host, Slug, out var cached).Should().BeTrue();
+        cached.Should().BeNull();
+    }
+
+    [Test]
+    public async Task Resolve_ShouldReturnTheLinkAtOnce_WhenItIsCreatedAfterARequestFoundItMissing()
+    {
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, "Promo")).Should().BeNull();
+
+        await _linkService.CreateAsync(new Link { Slug = Slug, Domain = Host, DestinationUrl = "https://example.com", IsActive = true });
+
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, "Promo")).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task Resolve_ShouldReturnTheLinkAtOnce_WhenItIsTurnedOnAfterARequestFoundItInactive()
+    {
+        var stored = await AddLinkAsync(isActive: false);
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, Slug)).Should().BeNull();
+
+        stored.IsActive = true;
+        await _linkService.UpdateAsync(stored);
+
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, Slug)).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task Resolve_ShouldReturnTheLinkAtOnce_WhenItsDomainIsAddedAfterARequestFoundItMissing()
+    {
+        await AddLinkAsync(host: "unregistered.com");
+        (await _linkService.ResolveAndTrackRedirectAsync("unregistered.com", Slug)).Should().BeNull();
+
+        await _domainService.CreateAsync(new Domain { Host = "unregistered.com", IsActive = true });
+
+        (await _linkService.ResolveAndTrackRedirectAsync("unregistered.com", Slug)).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task Resolve_ShouldReturnTheLinkAtOnce_WhenItsDomainIsTurnedBackOnAfterARequestFoundItMissing()
     {
         await AddLinkAsync();
-        await _linkService.ResolveAndTrackRedirectAsync(Host, Slug);
+        _domain.IsActive = false;
+        await _domainService.UpdateAsync(_domain);
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, Slug)).Should().BeNull();
+        _redirectCache.TryGet(Host, Slug, out _).Should().BeTrue();
+
+        _domain.IsActive = true;
+        await _domainService.UpdateAsync(_domain);
+
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, Slug)).Should().NotBeNull();
+    }
+
+    // Only what a new link could be is kept as missing: the rest of what a request can send would take memory
+    [TestCase(Host, "promó")]
+    [TestCase(Host, "a.b")]
+    [TestCase(Host, "promo ")]
+    [TestCase(Host, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [TestCase("test.com:8080", Slug)]
+    [TestCase("not a host", Slug)]
+    public async Task Resolve_ShouldNotStoreAMissingLink_WhenNoNewLinkCouldHaveItsHostAndSlug(string host, string slug)
+    {
+        (await _linkService.ResolveAndTrackRedirectAsync(host, slug)).Should().BeNull();
+
+        _redirectCache.TryGet(host, slug, out _).Should().BeFalse();
+        _settingService.Verify(s => s.GetSettingAsync("CacheDurationSeconds", It.IsAny<int>()), Times.Never);
+    }
+
+    // A link stored by an earlier version with such a slug still redirects, and is kept as any other
+    [Test]
+    public async Task Resolve_ShouldStoreALinkWithASlugANewLinkCouldNotHave()
+    {
+        _context.Links.Add(new Link { Slug = "a.b", Domain = Host, DestinationUrl = "https://example.com", IsActive = true });
+        await _context.SaveChangesAsync();
+
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, "a.b")).Should().NotBeNull();
+
+        _redirectCache.TryGet(Host, "a.b", out var cached).Should().BeTrue();
+        cached.Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task GetByHostForRedirect_ShouldNotStoreAMissingDomain_WhenNoNewDomainCouldHaveItsHost()
+    {
+        (await _domainService.GetByHostForRedirectAsync("test.com:8080")).Should().BeNull();
+
+        _redirectCache.TryGetDomain("test.com:8080", out _).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task Resolve_ShouldNotStoreAMissingLink_WhenTheCacheIsTurnedOff()
+    {
+        SetCacheDuration(0);
+
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, Slug)).Should().BeNull();
+
+        _redirectCache.TryGet(Host, Slug, out _).Should().BeFalse();
+    }
+
+    [TestCase(600, true, 600)]
+    [TestCase(600, false, 10)]
+    [TestCase(5, false, 5)]
+    public void GetDuration_ShouldKeepWhatIsMissingForTenSecondsAtMost(int cacheDurationSeconds, bool found, int expectedSeconds)
+    {
+        RedirectCache.GetDuration(cacheDurationSeconds, found).Should().Be(TimeSpan.FromSeconds(expectedSeconds));
+    }
+
+    // The request that found a link missing while it was being created must not store it as missing
+    [Test]
+    public void Set_ShouldNotStoreAMissingLink_WhenTheLinkWasCreatedAfterItWasLookedUp()
+    {
+        var snapshot = _redirectCache.TakeSnapshot();
+
+        _redirectCache.Remove(Host, Slug);
+        _redirectCache.Set(Host, Slug, null, TimeSpan.FromMinutes(10), snapshot);
+
+        _redirectCache.TryGet(Host, Slug, out _).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task GetByHostForRedirect_ShouldAnswerFromTheCache_WhenTheDomainWasAlreadyRead()
+    {
+        (await _domainService.GetByHostForRedirectAsync(Host)).Should().NotBeNull();
+
+        // Removed behind the back of the service, which would empty the cache
+        _context.Domains.Remove(_domain);
+        await _context.SaveChangesAsync();
+
+        (await _domainService.GetByHostForRedirectAsync(Host)).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task GetByHostForRedirect_ShouldReturnTheNewSettingsAtOnce_WhenTheDomainIsUpdated()
+    {
+        (await _domainService.GetByHostForRedirectAsync(Host))!.NotFoundBehavior.Should().Be(DomainNotFoundBehavior.OpenShortPage);
 
         _domain.NotFoundBehavior = DomainNotFoundBehavior.RedirectToCustomUrl;
         _domain.NotFoundRedirectUrl = "https://example.com/not-found";
         await _domainService.UpdateAsync(_domain);
 
-        _redirectCache.TryGet(Host, Slug, out _).Should().BeTrue();
+        var domain = await _domainService.GetByHostForRedirectAsync(Host);
+
+        domain!.NotFoundBehavior.Should().Be(DomainNotFoundBehavior.RedirectToCustomUrl);
+        domain.NotFoundRedirectUrl.Should().Be("https://example.com/not-found");
+    }
+
+    [Test]
+    public async Task GetByHostForRedirect_ShouldFindTheDomainAtOnce_WhenItIsAddedAfterARequestFoundItMissing()
+    {
+        (await _domainService.GetByHostForRedirectAsync("new.com")).Should().BeNull();
+
+        await _domainService.CreateAsync(new Domain { Host = "new.com", IsActive = true });
+
+        (await _domainService.GetByHostForRedirectAsync("new.com")).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task GetByHostForRedirect_ShouldNotStoreTheDomain_WhenTheCacheIsTurnedOff()
+    {
+        SetCacheDuration(0);
+
+        (await _domainService.GetByHostForRedirectAsync(Host)).Should().NotBeNull();
+
+        _redirectCache.TryGetDomain(Host, out _).Should().BeFalse();
+    }
+
+    [Test]
+    public void SetDomain_ShouldNotStoreTheDomain_WhenTheCacheWasEmptiedAfterItWasLoaded()
+    {
+        var snapshot = _redirectCache.TakeSnapshot();
+
+        _redirectCache.Clear();
+        _redirectCache.SetDomain(Host, _domain, TimeSpan.FromMinutes(10), snapshot);
+
+        _redirectCache.TryGetDomain(Host, out _).Should().BeFalse();
     }
 
     [Test]

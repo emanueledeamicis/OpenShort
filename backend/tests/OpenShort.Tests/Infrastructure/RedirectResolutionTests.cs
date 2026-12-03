@@ -336,6 +336,57 @@ public class RedirectResolutionTests
     }
 
     [Test]
+    public async Task Resolve_ShouldReturnTheLinkAtOnce_WhenItsDomainIsTurnedBackOnAfterARequestFoundItMissing()
+    {
+        await AddLinkAsync();
+        _domain.IsActive = false;
+        await _domainService.UpdateAsync(_domain);
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, Slug)).Should().BeNull();
+        _redirectCache.TryGet(Host, Slug, out _).Should().BeTrue();
+
+        _domain.IsActive = true;
+        await _domainService.UpdateAsync(_domain);
+
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, Slug)).Should().NotBeNull();
+    }
+
+    // Only what a new link could be is kept as missing: the rest of what a request can send would take memory
+    [TestCase(Host, "promó")]
+    [TestCase(Host, "a.b")]
+    [TestCase(Host, "promo ")]
+    [TestCase(Host, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [TestCase("test.com:8080", Slug)]
+    [TestCase("not a host", Slug)]
+    public async Task Resolve_ShouldNotStoreAMissingLink_WhenNoNewLinkCouldHaveItsHostAndSlug(string host, string slug)
+    {
+        (await _linkService.ResolveAndTrackRedirectAsync(host, slug)).Should().BeNull();
+
+        _redirectCache.TryGet(host, slug, out _).Should().BeFalse();
+        _settingService.Verify(s => s.GetSettingAsync("CacheDurationSeconds", It.IsAny<int>()), Times.Never);
+    }
+
+    // A link stored by an earlier version with such a slug still redirects, and is kept as any other
+    [Test]
+    public async Task Resolve_ShouldStoreALinkWithASlugANewLinkCouldNotHave()
+    {
+        _context.Links.Add(new Link { Slug = "a.b", Domain = Host, DestinationUrl = "https://example.com", IsActive = true });
+        await _context.SaveChangesAsync();
+
+        (await _linkService.ResolveAndTrackRedirectAsync(Host, "a.b")).Should().NotBeNull();
+
+        _redirectCache.TryGet(Host, "a.b", out var cached).Should().BeTrue();
+        cached.Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task GetByHostForRedirect_ShouldNotStoreAMissingDomain_WhenNoNewDomainCouldHaveItsHost()
+    {
+        (await _domainService.GetByHostForRedirectAsync("test.com:8080")).Should().BeNull();
+
+        _redirectCache.TryGetDomain("test.com:8080", out _).Should().BeFalse();
+    }
+
+    [Test]
     public async Task Resolve_ShouldNotStoreAMissingLink_WhenTheCacheIsTurnedOff()
     {
         SetCacheDuration(0);

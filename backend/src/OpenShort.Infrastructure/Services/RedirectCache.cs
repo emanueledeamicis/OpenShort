@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Primitives;
+using OpenShort.Core;
 using OpenShort.Core.Entities;
 
 namespace OpenShort.Infrastructure.Services;
@@ -16,9 +17,25 @@ public class RedirectCache
     private CancellationTokenSource _generation = new();
     private long _removals;
 
-    // The longest time a missing link or domain is kept. The host and the slug come from whoever sends
-    // the request, and each new pair takes an entry: kept briefly, they cannot fill the memory
+    // The longest time a missing link or domain is kept: the host and the slug come from whoever sends
+    // the request, and each new pair takes an entry. The memory cache removes an expired entry when it is
+    // read again or at its scan, once a minute, so an entry nobody asks for again stays about a minute more
     public static readonly TimeSpan MaxMissingDuration = TimeSpan.FromSeconds(10);
+
+    // Only a host and a slug that a new domain and a new link could have are kept as missing: each entry
+    // stays small, whatever the request. The others reach the database every time, as before. This also
+    // leaves out the requests that the database could match with a slug written another way (MySQL
+    // ignores accents, and with some collations the spaces at the end): those are not removed when the link
+    // is created, and would answer 404 until they expire
+    public static bool CanKeepAsMissing(string host, string slug)
+    {
+        return HostNames.IsValid(host) && Slugs.IsValid(slug);
+    }
+
+    public static bool CanKeepAsMissing(string host)
+    {
+        return HostNames.IsValid(host);
+    }
 
     // How long to keep an entry, given the duration set for the cache
     public static TimeSpan GetDuration(int cacheDurationSeconds, bool found)

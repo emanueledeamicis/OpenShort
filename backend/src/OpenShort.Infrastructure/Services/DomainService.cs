@@ -46,10 +46,13 @@ public class DomainService : IDomainService
         var cacheSnapshot = _redirectCache.TakeSnapshot();
         domain = await _context.Domains.AsNoTracking().FirstOrDefaultAsync(d => d.Host == host);
 
-        var cacheDurationSeconds = await _settingService.GetSettingAsync(CacheDurationSecondsSettingKey, 60);
-        if (cacheDurationSeconds > 0)
+        if (domain != null || RedirectCache.CanKeepAsMissing(host))
         {
-            _redirectCache.SetDomain(host, domain, RedirectCache.GetDuration(cacheDurationSeconds, found: domain != null), cacheSnapshot);
+            var cacheDurationSeconds = await _settingService.GetSettingAsync(CacheDurationSecondsSettingKey, 60);
+            if (cacheDurationSeconds > 0)
+            {
+                _redirectCache.SetDomain(host, domain, RedirectCache.GetDuration(cacheDurationSeconds, found: domain != null), cacheSnapshot);
+            }
         }
 
         return domain;

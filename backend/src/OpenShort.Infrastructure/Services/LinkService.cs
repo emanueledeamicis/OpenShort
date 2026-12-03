@@ -79,11 +79,14 @@ public class LinkService : ILinkService
             // more spellings than the stored one (MySQL ignores accents), and only this entry is removed with
             // the link. A missing one goes under the request, for a short time: creating the link, turning it
             // on or turning its domain on removes it before then
-            var cacheDurationSeconds = await _settingService.GetSettingAsync(CacheDurationSecondsSettingKey, 60);
-            if (cacheDurationSeconds > 0)
+            if (link != null || RedirectCache.CanKeepAsMissing(domain, slug))
             {
-                var duration = RedirectCache.GetDuration(cacheDurationSeconds, found: link != null);
-                _redirectCache.Set(link?.Domain ?? domain, link?.Slug ?? slug, link, duration, cacheSnapshot);
+                var cacheDurationSeconds = await _settingService.GetSettingAsync(CacheDurationSecondsSettingKey, 60);
+                if (cacheDurationSeconds > 0)
+                {
+                    var duration = RedirectCache.GetDuration(cacheDurationSeconds, found: link != null);
+                    _redirectCache.Set(link?.Domain ?? domain, link?.Slug ?? slug, link, duration, cacheSnapshot);
+                }
             }
         }
 

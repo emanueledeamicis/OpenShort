@@ -235,6 +235,47 @@ public class LinksControllerTests
     }
 
     [Test]
+    public async Task CreateLink_ShouldCreateATemporaryRedirect_WhenTheTypeIsLeftOut()
+    {
+        var result = await _controller.CreateLink(new CreateLinkDto { DestinationUrl = "https://example.com", Slug = "default", Domain = "localhost" });
+
+        result.Result.Should().BeOfType<CreatedAtActionResult>();
+        _context.ChangeTracker.Clear();
+        (await _context.Links.SingleAsync(l => l.Slug == "default")).RedirectType.Should().Be(RedirectType.Temporary);
+    }
+
+    // The default was 301 until 0.4.2: a program that does not send the type must not change it
+    [TestCase(RedirectType.Permanent)]
+    [TestCase(RedirectType.Temporary)]
+    public async Task UpdateLink_ShouldKeepTheType_WhenItIsLeftOut(RedirectType stored)
+    {
+        var link = await AddLinkAsync("https://example.com/");
+        link.RedirectType = stored;
+        await _context.SaveChangesAsync();
+
+        var result = await _controller.UpdateLink(link.Id, new UpdateLinkDto { DestinationUrl = "https://example.com/other" });
+
+        result.Should().BeOfType<NoContentResult>();
+        _context.ChangeTracker.Clear();
+        (await _context.Links.FindAsync(link.Id))!.RedirectType.Should().Be(stored);
+    }
+
+    [TestCase(RedirectType.Permanent, RedirectType.Temporary)]
+    [TestCase(RedirectType.Temporary, RedirectType.Permanent)]
+    public async Task UpdateLink_ShouldStoreTheType_WhenItIsSent(RedirectType stored, RedirectType sent)
+    {
+        var link = await AddLinkAsync("https://example.com/");
+        link.RedirectType = stored;
+        await _context.SaveChangesAsync();
+
+        var result = await _controller.UpdateLink(link.Id, new UpdateLinkDto { DestinationUrl = "https://example.com/", RedirectType = sent });
+
+        result.Should().BeOfType<NoContentResult>();
+        _context.ChangeTracker.Clear();
+        (await _context.Links.FindAsync(link.Id))!.RedirectType.Should().Be(sent);
+    }
+
+    [Test]
     public async Task UpdateLink_ShouldStoreTheNewDestination_WithAsciiCharactersOnly()
     {
         var link = await AddLinkAsync("https://example.com/");

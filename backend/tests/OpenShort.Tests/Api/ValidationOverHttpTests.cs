@@ -190,6 +190,44 @@ public class ValidationOverHttpTests
         _linkServiceMock.Verify(service => service.UpdateAsync(It.Is<Link>(link => !link.IsActive && link.Title == title)), Times.Once);
     }
 
+    // A body without redirectType: the default was 301 until 0.4.2, and a program that does not send it
+    // must not turn a permanent link into a temporary one
+    [Test]
+    public async Task UpdateLink_ShouldKeepTheType_WhenTheBodyLeavesItOut()
+    {
+        // Arrange
+        _linkServiceMock
+            .Setup(service => service.GetByIdAsync(7))
+            .ReturnsAsync(new Link { Id = 7, Slug = "stored", Domain = "localhost", DestinationUrl = "https://example.com/", RedirectType = RedirectType.Permanent });
+        _linkServiceMock.Setup(service => service.UpdateAsync(It.IsAny<Link>())).ReturnsAsync(true);
+
+        // Act
+        using var response = await _client.PutAsJsonAsync("/api/links/7", new { destinationUrl = "https://example.com/other" });
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        _linkServiceMock.Verify(service => service.UpdateAsync(It.Is<Link>(link => link.RedirectType == RedirectType.Permanent)), Times.Once);
+    }
+
+    [Test]
+    public async Task CreateLink_ShouldCreateATemporaryRedirect_WhenTheBodyLeavesTheTypeOut()
+    {
+        // Arrange
+        Link? received = null;
+        var domainServiceMock = Mock.Get(_app.Services.GetRequiredService<IDomainService>());
+        domainServiceMock.Setup(service => service.GetByHostAsync("localhost")).ReturnsAsync(new Domain { Host = "localhost", IsActive = true });
+        _linkServiceMock
+            .Setup(service => service.CreateAsync(It.IsAny<Link>()))
+            .ReturnsAsync((Link link) => { received = link; link.Id = 1; return link; });
+
+        // Act
+        using var response = await _client.PostAsJsonAsync("/api/links", new { destinationUrl = "https://example.com", slug = "go", domain = "localhost" });
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        received!.RedirectType.Should().Be(RedirectType.Temporary);
+    }
+
     private static async Task<JsonElement> ReadProblemAsync(HttpResponseMessage response)
     {
         return JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());

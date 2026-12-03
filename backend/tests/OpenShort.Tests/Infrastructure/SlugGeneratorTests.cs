@@ -15,7 +15,7 @@ public class SlugGeneratorTests
     public void Setup()
     {
         _mockOptions = new Mock<IOptions<SlugSettings>>();
-        _mockOptions.Setup(o => o.Value).Returns(new SlugSettings { Length = 6, MaxRetries = 5 });
+        _mockOptions.Setup(o => o.Value).Returns(new SlugSettings { Length = 6 });
         _generator = new SlugGenerator(_mockOptions.Object);
     }
     

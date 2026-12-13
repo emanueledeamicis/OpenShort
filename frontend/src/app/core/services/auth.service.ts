@@ -25,7 +25,7 @@ interface TokenPayload {
 export class AuthService {
     private apiUrl = '/api/auth';
     private tokenStorageKey = 'auth_token';
-    // Created before the token is read: reading a token that is no longer valid signs out, and that tells it
+    // Created before the token is read: reading a token that is no longer valid signs out, and signing out sets this state
     private isAuthenticatedSubject = new BehaviorSubject<boolean>(false);
     public redirectUrl: string | null = null;
 

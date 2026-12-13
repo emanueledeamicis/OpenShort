@@ -11,6 +11,12 @@ function tokenExpiredAt(seconds: number): string {
 test('an expired session opens the sign in page', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
+    // An error while the dashboard starts is caught by Angular and written to the console
+    page.on('console', message => {
+        if (message.type() === 'error') {
+            errors.push(message.text());
+        }
+    });
 
     const expired = tokenExpiredAt(Math.floor(Date.now() / 1000) - 60);
     await page.addInitScript(token => {

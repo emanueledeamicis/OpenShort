@@ -25,12 +25,12 @@ interface TokenPayload {
 export class AuthService {
     private apiUrl = '/api/auth';
     private tokenStorageKey = 'auth_token';
-    private isAuthenticatedSubject: BehaviorSubject<boolean>;
+    // Created before the token is read: reading a token that is no longer valid signs out, and that tells it
+    private isAuthenticatedSubject = new BehaviorSubject<boolean>(false);
     public redirectUrl: string | null = null;
 
     constructor(private http: HttpClient) {
-        const hasToken = !!this.getToken();
-        this.isAuthenticatedSubject = new BehaviorSubject<boolean>(hasToken);
+        this.isAuthenticatedSubject.next(!!this.getToken());
     }
 
     // The code is the one of the authenticator app, or a recovery code: only for accounts with two-factor authentication

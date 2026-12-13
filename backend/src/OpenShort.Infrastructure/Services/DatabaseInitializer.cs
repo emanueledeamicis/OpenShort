@@ -85,7 +85,6 @@ public class DatabaseInitializer
             return;
         }
 
-        await _context.Database.EnsureCreatedAsync();
         await EnsureJwtKeyAsync();
         await EnsureDefaultDomainAsync();
         await StoreInternationalHostsInAsciiFormAsync();

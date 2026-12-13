@@ -232,7 +232,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+OpenShort.Api.RedirectAssets.Use(app);
 app.UseStatusCodePages();
 
 app.UseRouting(); // Explicitly add routing
@@ -241,14 +241,6 @@ app.UseRateLimiter(); // After routing: the policies are attached to the endpoin
 
 app.UseAuthentication(); // Ensure Authentication Middleware is called
 app.UseAuthorization();
-
-// app.UseIdentityApi cannot be used directly with sharing IdentityUser, so we skip for now
-// Let's use MapIdentityApi<IdentityUser>();
-// app.MapGroup("/api/auth").MapIdentityApi<Microsoft.AspNetCore.Identity.IdentityUser>();
-// Let's use MapIdentityApi<IdentityUser>();
-// app.MapGroup("/api/auth").MapIdentityApi<Microsoft.AspNetCore.Identity.IdentityUser>();
-
-
 
 // Seed initial data and apply migrations
 using (var scope = app.Services.CreateScope())

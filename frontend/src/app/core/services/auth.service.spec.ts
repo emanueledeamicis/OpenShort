@@ -1,4 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 
@@ -44,5 +46,53 @@ describe('AuthService', () => {
         expect(localStorage.getItem('auth_token')).toBeNull();
         expect(service.isAuthenticated()).toBe(false);
         expect(await firstValueFrom(service.isAuthenticated$())).toBe(false);
+    });
+
+    describe('expired session', () => {
+        it('is told once when the saved token is no longer valid', () => {
+            localStorage.setItem('auth_token', tokenExpiringIn(-60));
+
+            const service = createService();
+
+            expect(service.takeSessionExpired()).toBe(true);
+            expect(service.takeSessionExpired()).toBe(false);
+        });
+
+        it('is told when the API no longer accepts the token', () => {
+            localStorage.setItem('auth_token', tokenExpiringIn(3600));
+            const service = createService();
+
+            service.expireSession();
+
+            expect(localStorage.getItem('auth_token')).toBeNull();
+            expect(service.isAuthenticated()).toBe(false);
+            expect(service.takeSessionExpired()).toBe(true);
+        });
+
+        it('is not told on a first visit', () => {
+            expect(createService().takeSessionExpired()).toBe(false);
+        });
+
+        it('is not told after signing out', () => {
+            localStorage.setItem('auth_token', tokenExpiringIn(-60));
+            const service = createService();
+
+            service.logout();
+
+            expect(service.takeSessionExpired()).toBe(false);
+        });
+
+        it('is no longer told after signing in', () => {
+            localStorage.setItem('auth_token', tokenExpiringIn(-60));
+            TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+            const service = new AuthService(TestBed.inject(HttpClient));
+
+            service.login('admin', 'password').subscribe();
+            TestBed.inject(HttpTestingController).expectOne('/api/auth/login')
+                .flush({ token: tokenExpiringIn(3600), email: null, userName: 'admin' });
+
+            expect(service.isAuthenticated()).toBe(true);
+            expect(service.takeSessionExpired()).toBe(false);
+        });
     });
 });

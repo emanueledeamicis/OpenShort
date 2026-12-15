@@ -10,7 +10,7 @@
 
       <ng-container *ngIf="!loadingStatus">
         <p-message *ngIf="sessionExpired && !errorMessage && !isInitialSetupRequired" severity="info"
-          text="Your session has expired. Please sign in again."></p-message>
+          text="Session expired. Please sign in again."></p-message>
 
         <!-- Error Message -->
         <p-message *ngIf="errorMessage" severity="error" [text]="errorMessage"></p-message>

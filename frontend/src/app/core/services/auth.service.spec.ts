@@ -1,4 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 
@@ -77,6 +79,19 @@ describe('AuthService', () => {
 
             service.logout();
 
+            expect(service.takeSessionExpired()).toBe(false);
+        });
+
+        it('is no longer told after signing in', () => {
+            localStorage.setItem('auth_token', tokenExpiringIn(-60));
+            TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+            const service = new AuthService(TestBed.inject(HttpClient));
+
+            service.login('admin', 'password').subscribe();
+            TestBed.inject(HttpTestingController).expectOne('/api/auth/login')
+                .flush({ token: tokenExpiringIn(3600), email: null, userName: 'admin' });
+
+            expect(service.isAuthenticated()).toBe(true);
             expect(service.takeSessionExpired()).toBe(false);
         });
     });

@@ -30,7 +30,7 @@ export class LoginComponent implements OnInit {
   loadingStatus = true;
   isInitialSetupRequired = false;
   errorMessage = '';
-  // Shown until the next attempt to sign in
+  // Shown until the answer to the next attempt to sign in, which takes its place
   sessionExpired = false;
 
   constructor(
@@ -64,7 +64,6 @@ export class LoginComponent implements OnInit {
 
     this.loading = true;
     this.errorMessage = '';
-    this.sessionExpired = false;
     this.cdr.detectChanges();
 
     // There is no state on the server between the two steps: the same credentials are sent again with the code
@@ -73,6 +72,7 @@ export class LoginComponent implements OnInit {
     this.authService.login(this.identifier, this.password, code).subscribe({
       next: () => {
         this.loading = false;
+        this.sessionExpired = false;
         this.cdr.detectChanges();
         const redirect = this.authService.redirectUrl || '/dashboard';
         this.authService.redirectUrl = null;
@@ -80,6 +80,7 @@ export class LoginComponent implements OnInit {
       },
       error: (err) => {
         this.loading = false;
+        this.sessionExpired = false;
 
         if (err?.status === 401 && err?.error?.requiresTwoFactor === true) {
           this.askForCode(err);

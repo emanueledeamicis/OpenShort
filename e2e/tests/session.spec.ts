@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-const expiredNotice = 'Your session has expired. Please sign in again.';
+const expiredNotice = 'Session expired. Please sign in again.';
 
 function tokenExpiringAt(seconds: number): string {
     const payload = Buffer.from(JSON.stringify({ exp: seconds, nameid: 'admin-id' })).toString('base64url');
@@ -54,8 +54,9 @@ test.describe('a browser that kept the session of an earlier visit', () => {
         await page.goto('/links');
         await expect(page.getByText(expiredNotice)).toBeVisible();
 
-        // A user that does not exist, so that no account counts a failed attempt
-        await page.locator('#identifier').fill('nobody-e2e');
+        // A user that does not exist, so that no account is locked, and a new one each time: the failed
+        // attempts of a name are counted for a day, and slowed down after the first ones
+        await page.locator('#identifier').fill(`nobody-${Date.now().toString(36)}`);
         await page.locator('#password').fill('Wrong-password-1');
         await page.getByRole('button', { name: 'Sign In' }).click();
 
@@ -68,6 +69,23 @@ test.describe('a browser that kept the session of an earlier visit', () => {
 test('signing out opens the sign in page without the notice', async ({ page }) => {
     await page.goto('/dashboard');
     await page.getByRole('button', { name: 'Logout' }).click();
+
+    await page.waitForURL('**/login');
+    await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+    await expect(page.getByText(expiredNotice)).toBeHidden();
+});
+
+test('signing out in another tab opens the sign in page without the notice', async ({ page, context }) => {
+    await page.goto('/domains');
+    await expect(page.getByRole('button', { name: 'Add Domain' })).toBeVisible();
+
+    const otherTab = await context.newPage();
+    await otherTab.goto('/dashboard');
+    await otherTab.getByRole('button', { name: 'Logout' }).click();
+    await otherTab.waitForURL('**/login');
+
+    // The first tab finds out at its next call
+    await page.getByRole('link', { name: 'Links' }).click();
 
     await page.waitForURL('**/login');
     await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();

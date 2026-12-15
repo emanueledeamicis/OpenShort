@@ -28,6 +28,8 @@ export class AuthService {
     // Created before the token is read: reading a token that is no longer valid signs out, and signing out sets this state
     private isAuthenticatedSubject = new BehaviorSubject<boolean>(false);
     public redirectUrl: string | null = null;
+    // The session ended without the user signing out: the sign in page says so, once
+    private sessionExpired = false;
 
     constructor(private http: HttpClient) {
         this.isAuthenticatedSubject.next(!!this.getToken());
@@ -53,10 +55,19 @@ export class AuthService {
     }
 
     logout(): void {
-        localStorage.removeItem(this.tokenStorageKey);
-        this.isAuthenticatedSubject.next(false);
-        // The page to return to belongs to the session that just ended
-        this.redirectUrl = null;
+        this.endSession(false);
+    }
+
+    // The token expired, cannot be read or is no longer accepted by the API
+    expireSession(): void {
+        this.endSession(true);
+    }
+
+    // True once after a session expired, until the next sign in
+    takeSessionExpired(): boolean {
+        const expired = this.sessionExpired;
+        this.sessionExpired = false;
+        return expired;
     }
 
     isAuthenticated(): boolean {
@@ -74,7 +85,7 @@ export class AuthService {
         }
 
         if (!this.isTokenValid(token)) {
-            this.logout();
+            this.expireSession();
             return null;
         }
 
@@ -89,8 +100,17 @@ export class AuthService {
     private handleAuthSuccess(response: AuthResponse): void {
         if (response?.token) {
             localStorage.setItem(this.tokenStorageKey, response.token);
+            this.sessionExpired = false;
             this.isAuthenticatedSubject.next(true);
         }
+    }
+
+    private endSession(expired: boolean): void {
+        localStorage.removeItem(this.tokenStorageKey);
+        this.sessionExpired = expired;
+        this.isAuthenticatedSubject.next(false);
+        // The page to return to belongs to the session that just ended
+        this.redirectUrl = null;
     }
 
     private isTokenValid(token: string): boolean {

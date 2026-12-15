@@ -30,6 +30,8 @@ export class LoginComponent implements OnInit {
   loadingStatus = true;
   isInitialSetupRequired = false;
   errorMessage = '';
+  // Shown until the next attempt to sign in
+  sessionExpired = false;
 
   constructor(
     private authService: AuthService,
@@ -38,6 +40,8 @@ export class LoginComponent implements OnInit {
   ) { }
 
   ngOnInit() {
+    this.sessionExpired = this.authService.takeSessionExpired();
+
     this.authService.getInitialSetupStatus().subscribe({
       next: (status) => {
         this.isInitialSetupRequired = status.isSetupRequired;
@@ -60,6 +64,7 @@ export class LoginComponent implements OnInit {
 
     this.loading = true;
     this.errorMessage = '';
+    this.sessionExpired = false;
     this.cdr.detectChanges();
 
     // There is no state on the server between the two steps: the same credentials are sent again with the code

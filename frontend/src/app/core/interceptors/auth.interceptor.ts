@@ -38,7 +38,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                 }
 
                 // A 403 is not handled here: the user is known but not allowed, and the page shows the error
-                authService.logout();
+                authService.expireSession();
                 if (!router.url.startsWith(loginRoute)) {
                     authService.redirectUrl = router.url;
                     router.navigate([loginRoute]);

@@ -30,6 +30,8 @@ export class LoginComponent implements OnInit {
   loadingStatus = true;
   isInitialSetupRequired = false;
   errorMessage = '';
+  // Shown until the answer to the next attempt to sign in, which takes its place
+  sessionExpired = false;
 
   constructor(
     private authService: AuthService,
@@ -38,6 +40,8 @@ export class LoginComponent implements OnInit {
   ) { }
 
   ngOnInit() {
+    this.sessionExpired = this.authService.takeSessionExpired();
+
     this.authService.getInitialSetupStatus().subscribe({
       next: (status) => {
         this.isInitialSetupRequired = status.isSetupRequired;
@@ -68,6 +72,7 @@ export class LoginComponent implements OnInit {
     this.authService.login(this.identifier, this.password, code).subscribe({
       next: () => {
         this.loading = false;
+        this.sessionExpired = false;
         this.cdr.detectChanges();
         const redirect = this.authService.redirectUrl || '/dashboard';
         this.authService.redirectUrl = null;
@@ -75,6 +80,7 @@ export class LoginComponent implements OnInit {
       },
       error: (err) => {
         this.loading = false;
+        this.sessionExpired = false;
 
         if (err?.status === 401 && err?.error?.requiresTwoFactor === true) {
           this.askForCode(err);

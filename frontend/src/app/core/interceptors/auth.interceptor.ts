@@ -37,8 +37,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                     return;
                 }
 
-                // A 403 is not handled here: the user is known but not allowed, and the page shows the error
-                authService.logout();
+                // A 403 is not handled here: the user is known but not allowed, and the page shows the error.
+                // A call sent without a token ends nothing: a token that had expired ended the session when it
+                // was read, and one removed by signing out in another tab did not expire.
+                if (token) {
+                    authService.expireSession();
+                }
+
                 if (!router.url.startsWith(loginRoute)) {
                     authService.redirectUrl = router.url;
                     router.navigate([loginRoute]);

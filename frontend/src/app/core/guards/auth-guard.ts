@@ -1,8 +1,11 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-export const authGuard: CanActivateFn = (route, state) => {
+// On the parent route of the internal pages, for entering them (canActivate) and for moving from one to
+// another (canActivateChild): a token that expired while the dashboard was open ends the session before
+// the next page starts and calls the API.
+export const authGuard: CanActivateFn & CanActivateChildFn = (route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
@@ -10,8 +13,7 @@ export const authGuard: CanActivateFn = (route, state) => {
     return true;
   }
 
-  // Store the attempted URL for redirecting after login
+  // Set after the check: reading a token that expired ends the session, which clears the page to return to
   authService.redirectUrl = state.url;
-  router.navigate(['/login']);
-  return false;
+  return router.createUrlTree(['/login']);
 };

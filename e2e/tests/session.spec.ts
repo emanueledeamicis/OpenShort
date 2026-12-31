@@ -1,9 +1,10 @@
 import { expect, Page, test } from '@playwright/test';
+import { settings } from '../support/settings';
 
 const expiredNotice = 'Session expired. Please sign in again.';
 
-function tokenExpiringAt(seconds: number): string {
-    const payload = Buffer.from(JSON.stringify({ exp: seconds, nameid: 'admin-id' })).toString('base64url');
+function tokenExpiringAt(seconds: number, nameid = 'admin-id'): string {
+    const payload = Buffer.from(JSON.stringify({ exp: seconds, nameid })).toString('base64url');
     return `header.${payload}.signature`;
 }
 
@@ -84,10 +85,59 @@ test('signing out in another tab opens the sign in page without the notice', asy
     await otherTab.getByRole('button', { name: 'Logout' }).click();
     await otherTab.waitForURL('**/login');
 
-    // The first tab finds out at its next call
+    // The first tab finds out at its next page
     await page.getByRole('link', { name: 'Links' }).click();
 
     await page.waitForURL('**/login');
     await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
     await expect(page.getByText(expiredNotice)).toBeHidden();
+});
+
+test.describe('a session that expires while the dashboard is open', () => {
+    // The token of the shared session is replaced only in this page: the file of the session is not changed
+    async function expireTheToken(page: Page): Promise<void> {
+        // The user stays the same: the page asked for is opened again only for them
+        const token = await page.evaluate(() => localStorage.getItem('auth_token')) ?? '';
+        const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+        const expired = tokenExpiringAt(Math.floor(Date.now() / 1000) - 60, payload.nameid ?? payload.sub);
+        await page.evaluate(saved => localStorage.setItem('auth_token', saved), expired);
+    }
+
+    test('ends at the next page, before the page calls the API', async ({ page }) => {
+        await page.goto('/domains');
+        await expect(page.getByRole('button', { name: 'Add Domain' })).toBeVisible();
+
+        const rejected: string[] = [];
+        page.on('response', response => {
+            if (response.status() === 401) {
+                rejected.push(response.url());
+            }
+        });
+
+        await expireTheToken(page);
+        await page.getByRole('link', { name: 'Links' }).click();
+
+        await page.waitForURL('**/login');
+        await expect(page.getByText(expiredNotice)).toBeVisible();
+        expect(rejected).toEqual([]);
+    });
+
+    test('opens the page asked for after signing in again, also after reloading the sign in page', async ({ page }) => {
+        await page.goto('/domains');
+        await expect(page.getByRole('button', { name: 'Add Domain' })).toBeVisible();
+
+        // No page of the menu has a query string: the router is asked for one through the address bar
+        await expireTheToken(page);
+        await page.goto('/links?from=e2e');
+        await page.waitForURL('**/login');
+
+        // The notice and the page asked for are kept
+        await page.reload();
+        await expect(page.getByText(expiredNotice)).toBeVisible();
+        await page.locator('#identifier').fill(settings.username);
+        await page.locator('#password').fill(settings.password);
+        await page.getByRole('button', { name: 'Sign In' }).click();
+
+        await page.waitForURL('**/links?from=e2e');
+    });
 });

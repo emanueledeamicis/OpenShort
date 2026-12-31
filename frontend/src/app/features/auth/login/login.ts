@@ -40,7 +40,7 @@ export class LoginComponent implements OnInit {
   ) { }
 
   ngOnInit() {
-    this.sessionExpired = this.authService.takeSessionExpired();
+    this.sessionExpired = this.authService.isSessionExpired();
 
     this.authService.getInitialSetupStatus().subscribe({
       next: (status) => {
@@ -72,15 +72,15 @@ export class LoginComponent implements OnInit {
     this.authService.login(this.identifier, this.password, code).subscribe({
       next: () => {
         this.loading = false;
-        this.sessionExpired = false;
+        this.hideSessionExpired();
         this.cdr.detectChanges();
         const redirect = this.authService.redirectUrl || '/dashboard';
         this.authService.redirectUrl = null;
-        this.router.navigate([redirect]);
+        this.router.navigateByUrl(redirect);
       },
       error: (err) => {
         this.loading = false;
-        this.sessionExpired = false;
+        this.hideSessionExpired();
 
         if (err?.status === 401 && err?.error?.requiresTwoFactor === true) {
           this.askForCode(err);
@@ -103,6 +103,12 @@ export class LoginComponent implements OnInit {
         }
       }
     });
+  }
+
+  // The answer to the attempt takes the place of the notice, also after reloading the page
+  private hideSessionExpired() {
+    this.sessionExpired = false;
+    this.authService.forgetSessionExpired();
   }
 
   backToPassword() {

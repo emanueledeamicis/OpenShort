@@ -46,6 +46,7 @@ describe('authInterceptor', () => {
     afterEach(() => {
         api.verify();
         localStorage.clear();
+        sessionStorage.clear();
     });
 
     it('ends the session as expired when the API no longer accepts the token', async () => {
@@ -54,7 +55,7 @@ describe('authInterceptor', () => {
         answer401('/api/links');
 
         expect(localStorage.getItem('auth_token')).toBeNull();
-        expect(auth.takeSessionExpired()).toBe(true);
+        expect(auth.isSessionExpired()).toBe(true);
         expect(auth.redirectUrl).toBe('/links');
     });
 
@@ -64,7 +65,7 @@ describe('authInterceptor', () => {
 
         answer401('/api/links');
 
-        expect(auth.takeSessionExpired()).toBe(false);
+        expect(auth.isSessionExpired()).toBe(false);
         expect(auth.redirectUrl).toBe('/links');
     });
 
@@ -74,7 +75,7 @@ describe('authInterceptor', () => {
         answer401('/api/auth/login');
 
         expect(localStorage.getItem('auth_token')).not.toBeNull();
-        expect(auth.takeSessionExpired()).toBe(false);
+        expect(auth.isSessionExpired()).toBe(false);
         expect(auth.redirectUrl).toBeNull();
     });
 });

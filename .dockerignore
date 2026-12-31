@@ -9,6 +9,7 @@
 !LICENSE
 !THIRD-PARTY-NOTICES.md
 !supervisord.conf
+!start-api.sh
 
 # Build output and local files inside those folders
 **/bin

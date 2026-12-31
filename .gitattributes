@@ -1,0 +1,2 @@
+# Run by a shell inside the Linux image: a carriage return at the end of a line breaks it
+*.sh text eol=lf

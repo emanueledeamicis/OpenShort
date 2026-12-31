@@ -16,7 +16,10 @@ describe('AuthService', () => {
     // The requests are not used by these tests
     const createService = () => new AuthService({} as HttpClient);
 
-    afterEach(() => localStorage.clear());
+    afterEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+    });
 
     it('starts signed out without a token', async () => {
         const service = createService();
@@ -93,6 +96,37 @@ describe('AuthService', () => {
 
             expect(service.isAuthenticated()).toBe(true);
             expect(service.takeSessionExpired()).toBe(false);
+        });
+    });
+
+    describe('page to return to', () => {
+        it('is kept for the tab, so that reloading the sign in page does not lose it', () => {
+            createService().redirectUrl = '/links';
+
+            expect(createService().redirectUrl).toBe('/links');
+        });
+
+        it.each(['https://example.com/', '//example.com/', '/\\example.com/', 'links', '/login', '/login?x=1'])(
+            'is not kept for %s', url => {
+                const service = createService();
+                service.redirectUrl = '/links';
+
+                service.redirectUrl = url;
+
+                expect(service.redirectUrl).toBeNull();
+            });
+
+        it.each([
+            ['signing out', (service: AuthService) => service.logout()],
+            ['a session that expired', (service: AuthService) => service.expireSession()]
+        ])('is cleared by %s', (_, end) => {
+            localStorage.setItem('auth_token', tokenExpiringIn(3600));
+            const service = createService();
+            service.redirectUrl = '/links';
+
+            end(service);
+
+            expect(service.redirectUrl).toBeNull();
         });
     });
 });

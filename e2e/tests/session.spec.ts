@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { settings } from '../support/settings';
 
 const expiredNotice = 'Session expired. Please sign in again.';
 
@@ -84,10 +85,53 @@ test('signing out in another tab opens the sign in page without the notice', asy
     await otherTab.getByRole('button', { name: 'Logout' }).click();
     await otherTab.waitForURL('**/login');
 
-    // The first tab finds out at its next call
+    // The first tab finds out at its next page
     await page.getByRole('link', { name: 'Links' }).click();
 
     await page.waitForURL('**/login');
     await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
     await expect(page.getByText(expiredNotice)).toBeHidden();
+});
+
+test.describe('a session that expires while the dashboard is open', () => {
+    // The token of the shared session is replaced only in this page: the file of the session is not changed
+    async function expireTheToken(page: Page): Promise<void> {
+        const expired = tokenExpiringAt(Math.floor(Date.now() / 1000) - 60);
+        await page.evaluate(token => localStorage.setItem('auth_token', token), expired);
+    }
+
+    test('ends at the next page, before the page calls the API', async ({ page }) => {
+        await page.goto('/domains');
+        await expect(page.getByRole('button', { name: 'Add Domain' })).toBeVisible();
+
+        const rejected: string[] = [];
+        page.on('response', response => {
+            if (response.status() === 401) {
+                rejected.push(response.url());
+            }
+        });
+
+        await expireTheToken(page);
+        await page.getByRole('link', { name: 'Links' }).click();
+
+        await page.waitForURL('**/login');
+        await expect(page.getByText(expiredNotice)).toBeVisible();
+        expect(rejected).toEqual([]);
+    });
+
+    test('opens the page asked for after signing in again, also after reloading the sign in page', async ({ page }) => {
+        await page.goto('/domains');
+        await expect(page.getByRole('button', { name: 'Add Domain' })).toBeVisible();
+
+        await expireTheToken(page);
+        await page.getByRole('link', { name: 'Links' }).click();
+        await page.waitForURL('**/login');
+
+        await page.reload();
+        await page.locator('#identifier').fill(settings.username);
+        await page.locator('#password').fill(settings.password);
+        await page.getByRole('button', { name: 'Sign In' }).click();
+
+        await page.waitForURL('**/links');
+    });
 });

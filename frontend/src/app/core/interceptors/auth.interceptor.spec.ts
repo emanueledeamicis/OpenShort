@@ -46,6 +46,7 @@ describe('authInterceptor', () => {
     afterEach(() => {
         api.verify();
         localStorage.clear();
+        sessionStorage.clear();
     });
 
     it('ends the session as expired when the API no longer accepts the token', async () => {

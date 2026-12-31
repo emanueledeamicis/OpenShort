@@ -25,9 +25,9 @@ interface TokenPayload {
 export class AuthService {
     private apiUrl = '/api/auth';
     private tokenStorageKey = 'auth_token';
+    private redirectStorageKey = 'auth_redirect_url';
     // Created before the token is read: reading a token that is no longer valid signs out, and signing out sets this state
     private isAuthenticatedSubject = new BehaviorSubject<boolean>(false);
-    public redirectUrl: string | null = null;
     // The session ended without the user signing out: the sign in page says so, once
     private sessionExpired = false;
 
@@ -68,6 +68,20 @@ export class AuthService {
         const expired = this.sessionExpired;
         this.sessionExpired = false;
         return expired;
+    }
+
+    // The internal page to open after signing in. Kept for the tab, so that reloading the sign in page
+    // does not lose it; only a path of the dashboard is kept.
+    get redirectUrl(): string | null {
+        return sessionStorage.getItem(this.redirectStorageKey);
+    }
+
+    set redirectUrl(url: string | null) {
+        if (url && this.isInternalPath(url)) {
+            sessionStorage.setItem(this.redirectStorageKey, url);
+        } else {
+            sessionStorage.removeItem(this.redirectStorageKey);
+        }
     }
 
     isAuthenticated(): boolean {
@@ -111,6 +125,11 @@ export class AuthService {
         this.isAuthenticatedSubject.next(false);
         // The page to return to belongs to the session that just ended
         this.redirectUrl = null;
+    }
+
+    private isInternalPath(url: string): boolean {
+        return url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')
+            && url !== '/login' && !url.startsWith('/login?') && !url.startsWith('/login/');
     }
 
     private isTokenValid(token: string): boolean {

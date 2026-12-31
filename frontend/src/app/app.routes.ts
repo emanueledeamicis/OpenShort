@@ -15,6 +15,7 @@ export const routes: Routes = [
         path: '',
         component: MainLayoutComponent,
         canActivate: [authGuard],
+        canActivateChild: [authGuard],
         children: [
             { path: 'dashboard', component: DashboardComponent },
             { path: 'links', component: LinksListComponent },

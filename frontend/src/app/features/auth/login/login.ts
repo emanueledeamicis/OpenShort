@@ -76,7 +76,7 @@ export class LoginComponent implements OnInit {
         this.cdr.detectChanges();
         const redirect = this.authService.redirectUrl || '/dashboard';
         this.authService.redirectUrl = null;
-        this.router.navigate([redirect]);
+        this.router.navigateByUrl(redirect);
       },
       error: (err) => {
         this.loading = false;

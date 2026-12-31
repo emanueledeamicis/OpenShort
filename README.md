@@ -256,6 +256,12 @@ When a new version is available, follow these steps to update your installation:
 
 > **Note:** The SQLite database and OpenShort settings, including JWT keys, are stored in Docker volumes. Do not delete the volumes with the `-v` flag during an update if you rely on the embedded SQLite database.
 
+### Health and User of the Container
+
+The image declares a health check: `docker ps` shows the container as `healthy` when the dashboard and the API answer. It calls `GET /api/health`, which needs no sign in and can also be used by an external monitor. It does not check the database: a MySQL server that is down does not make the container unhealthy.
+
+The API runs as the unprivileged user `app` (uid `1654`). At every start the container gives that user the files of `/app/data`, also when it is a folder of the host. If it cannot, for example on some network folders, the API runs as root and the container log says so. A SQLite database kept outside `/app/data` must be writable by that user.
+
 ## Use Cases
 
 OpenShort is a good fit if you are looking for:

@@ -170,6 +170,7 @@ builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = OpenShort.Api.Validation.ValidationProblemResponse.Build);
 builder.Services.AddProblemDetails();
+OpenShort.Api.HealthEndpoint.AddServices(builder.Services);
 builder.Services.AddExceptionHandler<OpenShort.Api.DatabaseBusyExceptionHandler>();
 
 
@@ -231,7 +232,6 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
 OpenShort.Api.RedirectAssets.Use(app);
 app.UseStatusCodePages();
 
@@ -263,5 +263,6 @@ using (var scope = app.Services.CreateScope())
 
 
 app.MapControllers();
+OpenShort.Api.HealthEndpoint.Map(app);
 
 app.Run();

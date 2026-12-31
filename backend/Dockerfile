@@ -30,9 +30,9 @@ RUN dotnet publish "OpenShort.Api.csproj" -c Release -o /app/publish /p:UseAppHo
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
-# Install Nginx and Supervisor
+# Install Nginx and Supervisor, and curl for the health check
 RUN apt-get update && \
-    apt-get install -y nginx supervisor && \
+    apt-get install -y nginx supervisor curl && \
     rm -rf /var/lib/apt/lists/*
 
 EXPOSE 8080
@@ -55,6 +55,12 @@ COPY --from=publish /root/.nuget/packages/mysql.data/*/LICENSE /app/licenses/mys
 # Copy configuration files
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+COPY --chmod=755 start-api.sh /usr/local/bin/start-api.sh
+
+# Through nginx, so that it covers both processes. The migrations run before the API answers: until the start
+# period ends, a failure does not count
+HEALTHCHECK --interval=30s --timeout=6s --start-period=120s --start-interval=3s --retries=3 \
+    CMD ["curl", "-fsS", "--noproxy", "*", "--max-time", "5", "-o", "/dev/null", "http://127.0.0.1:8081/api/health"]
 
 # Start supervisord directly
 ENTRYPOINT ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]

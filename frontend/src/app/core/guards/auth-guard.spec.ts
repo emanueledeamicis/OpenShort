@@ -58,7 +58,7 @@ describe('authGuard', () => {
 
         expect(router.url).toBe('/login');
         expect(auth.redirectUrl).toBe('/links?search=abc');
-        expect(auth.takeSessionExpired()).toBe(false);
+        expect(auth.isSessionExpired()).toBe(false);
     });
 
     // Until now only entering the internal pages was checked, not moving from one to another
@@ -72,6 +72,6 @@ describe('authGuard', () => {
         expect(router.url).toBe('/login');
         expect(localStorage.getItem('auth_token')).toBeNull();
         expect(auth.redirectUrl).toBe('/links');
-        expect(auth.takeSessionExpired()).toBe(true);
+        expect(auth.isSessionExpired()).toBe(true);
     });
 });
